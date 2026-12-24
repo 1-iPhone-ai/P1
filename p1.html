@@ -41,6 +41,9 @@
 -->
 <!--
   PROGRESS NOTES (keep current; newest first)
+  · 2026-12-24 v0.3.2  Trackside and TV cameras no longer film through fences or boards (a few
+                       partial obstructions remain). Player-facing text is American English;
+                       a few strings in the simulation sections are still to be changed.
   · 2026-12-24 v0.3.1  Career, championship, weekend, time trial, watch, school, garage, save
                        export/import, gallery and photo screens (tested against a stand-in app
                        only). Rival cars drawn merged: cockpit draw calls down 60-78% (frame
@@ -60,6 +63,7 @@
   · 2026-12-24 v0.1.0  Skeleton, vendor library, core utilities and series data.
 
   VERSION HISTORY
+  · 0.3.2  Camera sightlines and wording.
   · 0.3.1  Mode screens, draw-call reduction, venue pass.
   · 0.3.0  Graphics, cars, venues and interface.
   · 0.2.1  Twelve circuits.
@@ -882,7 +886,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function (g) {
   'use strict';
   const P1 = g.P1 = g.P1 || {};
-  P1.VERSION = '0.3.1';
+  P1.VERSION = '0.3.2';
   P1.REVISION_DATE = '2026-12-24';
 
   /* ── Event bus ── */
@@ -1288,7 +1292,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       note: 'Fastest dry grip, warms quickly, wears quickly. Poor in standing water.' },
     medium: { id: 'medium', name: 'Medium', short: 'M', color: '#ffd23d', grip: 1.000, optTemp: 95, window: 32, warm: 1.00, wear: 1.00,
       wetGrip: [1, 0.80, 0.62, 0.50, 0.42], snowLoss: 0.78, aquaSpeed: 34, dryOnly: true,
-      note: 'Balanced dry tyre. Poor in standing water.' },
+      note: 'Balanced dry tire. Poor in standing water.' },
     hard: { id: 'hard', name: 'Hard', short: 'H', color: '#f3ede2', grip: 0.978, optTemp: 100, window: 38, warm: 0.88, wear: 0.62,
       wetGrip: [1, 0.78, 0.60, 0.48, 0.40], snowLoss: 0.78, aquaSpeed: 34, dryOnly: true,
       note: 'Slow to warm and very durable. Poor in standing water.' },
@@ -1589,7 +1593,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     startHeadingDeg: -90, width: 13.5, lineAt: 272,
     segments: [
       { s: 574.3, name: 'Start Straight', w: 16, elev: 3.2 },
-      { c: 110, a: -79.8, name: 'Harbour Sweep', corner: true, w: 17, bank: 2, elev: 3.0 },
+      { c: 110, a: -79.8, name: 'Harbor Sweep', corner: true, w: 17, bank: 2, elev: 3.0 },
       { s: 140.3, w: 15.5 },
       { c: 22, a: 60, name: 'Crane Corner', corner: true, w: 18, apex: 0.62 },
       { c: 34, a: 29.2, part: true, w: 18, elev: 2.0 },
@@ -1614,7 +1618,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       { s: 113.9, elev: 2.0 },
       { c: 190, a: -99.9, name: 'Long Quay', corner: true, w: 14, bank: 2.5, elevAt: [[0.5, 4.6]], elev: 3.4 },
       { s: 348.3, w: 14, elev: 2.6 },
-      { c: 45, a: -90.9, name: 'Harbour Master', corner: true, w: 14.5, elev: 3.0 },
+      { c: 45, a: -90.9, name: 'Harbor Master', corner: true, w: 14.5, elev: 3.0 },
     ],
     closure: [0, 25],
     sectors: [0.34, 0.66],
@@ -1692,7 +1696,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       /* 2 */ {s: 152.3},
       /* 3 */ {c: 90, a: -44.1, name: 'Cinder Kink', corner: true, elevAt: [[0.5,5.5]]},
       /* 4 */ {s: 120.9},
-      /* 5 */ {c: 70, a: -33.1, name: 'Sulphur', corner: true, elevAt: [[0.5,10]]},
+      /* 5 */ {c: 70, a: -33.1, name: 'Sulfur', corner: true, elevAt: [[0.5,10]]},
       /* 6 */ {s: 329.1, elevAt: [[0.483,15]]},
       /* 7 */ {c: 23, a: 174.3, name: 'Basalt Hairpin', corner: true, w: 16, apex: 0.62, bank: 4, elevAt: [[0,22.6],[0.5,23.5]], elev: 24.6},
       /* 8 */ {s: 262.6},
@@ -2452,7 +2456,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       { s: 163.3, w: 14, elev: 4 },
       { c: 55, a: -71.3, name: 'Pennant', corner: true, elev: 5 },
       { s: 277.2, elev: 8 },
-      { c: 130, a: 96.3, name: 'Sceptre', corner: true, w: 15, bank: 3, elev: 10 },
+      { c: 130, a: 96.3, name: 'Scepter', corner: true, w: 15, bank: 3, elev: 10 },
       { s: 93.4 },
       { c: 200, a: 43.1, name: 'Herald', corner: true, elev: 11 },
       { s: 204.4 },
@@ -2477,7 +2481,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       { c: 45, a: -55.8, name: 'Portcullis', corner: true, w: 14, elev: 1 },
       { s: 557.7, name: 'Arena Straight', elev: 0 },
       // the stadium: down into the bowl and back out onto the straight
-      { c: 60, a: 53, name: 'Amphitheatre', corner: true, w: 16, elev: -1.5, bank: 3, runR: { type: 'gravel', dist: 14 } },
+      { c: 60, a: 53, name: 'Amphitheater', corner: true, w: 16, elev: -1.5, bank: 3, runR: { type: 'gravel', dist: 14 } },
       { s: 128.5, w: 16 },
       { c: 55, a: 102.4, name: 'The Bowl', corner: true, w: 17, elev: -1.5, bank: 6 },
       { s: 76.9 },
@@ -2593,7 +2597,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       { s: 225.6, w: 12, elev: 12 },
       { c: 45, a: 34.3, name: 'Belle Vue', corner: true, w: 12, elev: 10 },
       { s: 315.3, w: 12.5, elev: 3 },
-      { c: 35, a: -82.7, name: 'Harbour Entry', corner: true, w: 13, elev: 2.2 },
+      { c: 35, a: -82.7, name: 'Harbor Entry', corner: true, w: 13, elev: 2.2 },
       { s: 157.2, w: 13 },
       { c: 60, a: 24.5, name: 'Pontoon', corner: true, w: 13 },
       { s: 85.2, w: 13 },
@@ -2618,7 +2622,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     escapes: [
       { s0: 270, s1: 372, side: 'right', straight: 70, name: 'Belvedere escape' },
       { s0: 1170, s1: 1264, side: 'left', straight: 82, name: 'Clock Tower escape' },
-      { s0: 2030, s1: 2140, side: 'left', straight: 66, name: 'Harbour Entry escape' },
+      { s0: 2030, s1: 2140, side: 'left', straight: 66, name: 'Harbor Entry escape' },
       { s0: 2696, s1: 2812, side: 'left', straight: 82, name: 'Yacht Club escape' },
     ],
     pockets: [{ s0: 826, s1: 872, side: 'right', depth: 6 }],
@@ -4040,7 +4044,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       let inRun = false;
       for (let i = 0; i < n; i++) {
         const bad = -k[i] * side * wall[i] > 0.92;
-        if (bad && !inRun) warn(`${side < 0 ? 'left' : 'right'} barrier reaches past the turn centre near s ${Math.round(i * ds)}`);
+        if (bad && !inRun) warn(`${side < 0 ? 'left' : 'right'} barrier reaches past the turn center near s ${Math.round(i * ds)}`);
         inRun = bad;
       }
     }
@@ -6147,7 +6151,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
      The session applies `effect` as car modifiers; limits are class-wide. */
   const PROJECTS = [
     { id: 'cooling', name: 'Cooling package', cost: 25, levels: 2, effect: { coolingMul: 0.08 }, gain: 'Sheds about 8% more heat per level.', tradeOff: 'No change to pace.' },
-    { id: 'reliability', name: 'Reliability programme', cost: 30, levels: 2, effect: { reliability: 0.15 }, gain: 'Mechanical failure risk about 13% lower per level.', tradeOff: 'Only matters with failures switched on.' },
+    { id: 'reliability', name: 'Reliability program', cost: 30, levels: 2, effect: { reliability: 0.15 }, gain: 'Mechanical failure risk about 13% lower per level.', tradeOff: 'Only matters with failures switched on.' },
     { id: 'downforce', name: 'Downforce floor', cost: 40, levels: 2, effect: { clAMul: 0.02, cdAMul: 0.008 }, gain: '+2% downforce per level.', tradeOff: '+0.8% drag per level.' },
     { id: 'lowdrag', name: 'Low-drag bodywork', cost: 35, levels: 2, effect: { cdAMul: -0.015, clAMul: -0.008 }, gain: '−1.5% drag per level.', tradeOff: '−0.8% downforce per level.' },
     { id: 'grip', name: 'Suspension geometry', cost: 45, levels: 2, effect: { muMul: 0.008 }, gain: '+0.8% mechanical grip per level.', tradeOff: 'No change to aero.' },
@@ -6954,8 +6958,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         : `The title cannot be settled in ${where}.`);
       out.lines.push(`${leader.name} leads on ${leader.points}. ${sessions} left, ${maxRemaining} points available.`);
       const open = contenders.filter(c => c.countback === 'undecided').length;
-      if (open) out.lines.push('A tie on points is still possible and the countback would be undecided until the final places are known.');
-      else if (contenders.some(c => c.countback === 'settled')) out.lines.push('A tie on points is possible; countback already favours the challenger.');
+      if (open) out.lines.push('A tie on points is still possible and the tiebreaker would be undecided until the final places are known.');
+      else if (contenders.some(c => c.countback === 'settled')) out.lines.push('A tie on points is possible; the tiebreaker already favors the challenger.');
     }
     if (me && !decided) {
       if (me === leader) out.playerLine = !out.clinchPosition ? 'You lead the championship.' : out.clinchPosition === 1 ? 'Win to take the title.' : `Finish ${finishing(out.clinchPosition)} to take the title.`;
@@ -8689,7 +8693,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     profile.updatedAt = clock();
     let text;
-    try { text = seal('save', profile); } catch (err) { return { ok: false, reason: 'invalid', errors: ['The profile cannot be serialised'] }; }
+    try { text = seal('save', profile); } catch (err) { return { ok: false, reason: 'invalid', errors: ['The profile cannot be serialized'] }; }
     const old = read(KEYS.slot(slot));
     const oldState = decodeProfile(old);
     const sameOwner = oldState.status === 'ok' && oldState.profile.profileId === profile.profileId;
@@ -8754,7 +8758,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     need(inRange(p.playSeconds, 0, 1e9), 'Play time is out of range.');
     need(isInt(p.calendarRevision, 1, D.CALENDAR_REVISION), 'The calendar revision is not supported.');
     for (const key of OBJECT_KEYS) need(isObj(p[key]) && Object.keys(p[key]).length <= 500, `The ${key} section is not valid.`);
-    need(coloursSafe(p.liveries), 'A livery colour is not valid.');
+    need(coloursSafe(p.liveries), 'A livery color is not valid.');
     const listed = (v, max, test) => Array.isArray(v) && v.length <= max && v.every(test);
     const maybe = (v, max) => v === undefined || listed(v, max, isObj);
     const past = h => isObj(h) && (h.name === undefined || typeof h.name === 'string') && (h.stats === undefined || isObj(h.stats))
@@ -11358,8 +11362,78 @@ void main() {
   /* is s inside the forward range a → b? */
   const inRange = (T, s, a, b) => T.sForward(a, s) <= T.sForward(a, b);
   /* an upright box that hides things from a camera: `length` runs along
-     heading h, `width` across it */
-  const occluder = (x, z, h, length, width, y0, y1) => ({ x, z, fx: Math.sin(h), fz: Math.cos(h), hu: length / 2, hv: width / 2, y0, y1 });
+     heading h, `width` across it; `pad` grows it on every side */
+  const occluder = (x, z, h, length, width, y0, y1, pad = 0) => {
+    const hu = length / 2 + pad, hv = width / 2 + pad;
+    return { x, z, fx: Math.sin(h), fz: Math.cos(h), hu, hv, y0, y1: y1 + pad / 2, r: Math.hypot(hu, hv) };
+  };
+
+  /* Thin upright things a sight line can hit: barriers and catch fences,
+     braking boards, posts and the start gantry. Each is a segment on the
+     ground with a height range at both ends, sorted into a coarse grid. */
+  const SIGHT_CELL = 16, SIGHT_STRIDE = 9;       // x0 z0 x1 z1 lo0 hi0 lo1 hi1, then the nearest lens it hides from
+  const sightKey = (i, j) => (i + 4096) * 8192 + (j + 4096);
+  const wallSeg = (ev, x0, z0, x1, z1, lo, hi, lo1 = lo, hi1 = hi, from = 0) => { ev.walls.push(x0, z0, x1, z1, lo, hi, lo1, hi1, from); };
+  /* a stretch of wall `e` metres out from the path segment P → Q, lo..hi above it */
+  const wallAlong = (ev, P, Q, n0, n1, e, lo, hi) => wallSeg(ev, P.x + n0[0] * e, P.z + n0[1] * e, Q.x + n1[0] * e, Q.z + n1[1] * e,
+    P.y + lo, P.y + hi, Q.y + lo, Q.y + hi);
+  /* a post as two short crossed walls */
+  function postSeg(ev, x, z, r, lo, hi) {
+    wallSeg(ev, x - r, z, x + r, z, lo, hi);
+    wallSeg(ev, x, z - r, x, z + r, lo, hi);
+  }
+  function indexWalls(ev) {
+    const data = Float32Array.from(ev.walls), cells = new Map();
+    for (let o = 0; o < data.length; o += SIGHT_STRIDE) {
+      const i0 = Math.floor(Math.min(data[o], data[o + 2]) / SIGHT_CELL), i1 = Math.floor(Math.max(data[o], data[o + 2]) / SIGHT_CELL);
+      const j0 = Math.floor(Math.min(data[o + 1], data[o + 3]) / SIGHT_CELL), j1 = Math.floor(Math.max(data[o + 1], data[o + 3]) / SIGHT_CELL);
+      for (let i = i0; i <= i1; i++) {
+        for (let j = j0; j <= j1; j++) {
+          let list = cells.get(sightKey(i, j));
+          if (!list) cells.set(sightKey(i, j), (list = []));
+          list.push(o);
+        }
+      }
+    }
+    ev.sight = { data, cells };
+    ev.walls = null;
+  }
+  /* does the line a → b cross one of them? The last half metre at each end is
+     ignored, so a lens or a car right against a wall does not count. */
+  function wallHit(sight, a, b) {
+    const { data, cells } = sight;
+    const dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y;
+    const len = Math.sqrt(dx * dx + dz * dz);
+    if (len < 1) return false;
+    const t0 = 0.4 / len, t1 = 1 - 0.5 / len;
+    let i = Math.floor(a.x / SIGHT_CELL), j = Math.floor(a.z / SIGHT_CELL);
+    const iEnd = Math.floor(b.x / SIGHT_CELL), jEnd = Math.floor(b.z / SIGHT_CELL);
+    const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;
+    const stepI = dx !== 0 ? SIGHT_CELL / Math.abs(dx) : Infinity, stepJ = dz !== 0 ? SIGHT_CELL / Math.abs(dz) : Infinity;
+    let nextI = dx !== 0 ? (dx > 0 ? (i + 1) * SIGHT_CELL - a.x : a.x - i * SIGHT_CELL) / Math.abs(dx) : Infinity;
+    let nextJ = dz !== 0 ? (dz > 0 ? (j + 1) * SIGHT_CELL - a.z : a.z - j * SIGHT_CELL) / Math.abs(dz) : Infinity;
+    for (let guard = 0; guard < 200; guard++) {
+      const list = cells.get(sightKey(i, j));
+      if (list) {
+        for (let k = 0; k < list.length; k++) {
+          const o = list[k];
+          const ex = data[o + 2] - data[o], ez = data[o + 3] - data[o + 1];
+          const det = dx * ez - dz * ex;
+          if (det > -1e-9 && det < 1e-9) continue;
+          const wx = data[o] - a.x, wz = data[o + 1] - a.z;
+          const t = (wx * ez - wz * ex) / det;
+          if (t < t0 || t > t1 || t * len < data[o + 8]) continue;
+          const u = (wx * dz - wz * dx) / det;
+          if (u < -0.01 || u > 1.01) continue;
+          const y = a.y + dy * t;
+          if (y > data[o + 4] + (data[o + 6] - data[o + 4]) * u && y < data[o + 5] + (data[o + 7] - data[o + 5]) * u) return true;
+        }
+      }
+      if ((i === iEnd && j === jEnd) || Math.min(nextI, nextJ) > 1) break;
+      if (nextI < nextJ) { nextI += stepI; i += si; } else { nextJ += stepJ; j += sj; }
+    }
+    return false;
+  }
 
   /* ═══ 6. The renderer ══════════════════════════════════════════════════ */
   RN.create = function create(canvas, settings) {
@@ -11932,8 +12006,10 @@ void main() {
     const rig = {
       mode: '', eid: null, yaw: 0, fov: 50, near: 0.3, last: new THREE.Vector3(), look: new THREE.Vector3(),
       pos: new THREE.Vector3(), lookBack: false, ax: 0, az: 0, prevU: 0, prevH: 0, shake: 0,
-      tvCam: null, tvHeld: 0, tvCheck: 0, tvLift: 0, tvBad: 0, drone: 0, proj: -1, inTunnel: 0, adapt: 0, tunnelCam: false,
-      lookX: 0, lookY: 0,
+      tvCam: null, tvHeld: 0, tvCheck: 0, tvLift: 0, tvBad: 0, tvPart: 0, drone: 0, proj: -1, inTunnel: 0, adapt: 0, tunnelCam: false,
+      lookX: 0, lookY: 0, dockLift: 0,
+      /* the watch on the fixed broadcast cameras' view of their car */
+      want: '', ps: 0, pd: 0, sightIn: 0, lostFor: 0, clearFor: 0, fellBack: false,
     };
     const camP = new THREE.Vector3(), camL = new THREE.Vector3(), camV = new THREE.Vector3(), camQ = new THREE.Quaternion(), camE = new THREE.Euler();
     const camProj = {}, camLim = {}, camFrame = {}, camWorld = {};
@@ -11995,16 +12071,22 @@ void main() {
     }
     function boxHit(a, b, o) {
       const ax = a.x - o.x, az = a.z - o.z, dx = b.x - a.x, dz = b.z - a.z;
+      const off = ax * dz - az * dx;
+      if (off * off > o.r * o.r * (dx * dx + dz * dz)) return false;      // the line passes well clear of it
       slab0 = 0.03; slab1 = 0.96;
       if (!clipSlab(ax * o.fx + az * o.fz, dx * o.fx + dz * o.fz, o.hu)) return false;
       if (!clipSlab(az * o.fx - ax * o.fz, dz * o.fx - dx * o.fz, o.hv)) return false;
       const ya = lerp(a.y, b.y, slab0), yb = lerp(a.y, b.y, slab1);
       return Math.max(ya, yb) > o.y0 && Math.min(ya, yb) < o.y1;
     }
-    /* does a sight line cross a barrier, a tunnel shell, a solid box or the ground? */
-    function sightBlocked(from, to) {
-      const T = ev.track;
+    /* does a sight line cross a solid box, a barrier, a fence, a board or a post? */
+    function solidBlocked(from, to) {
       for (let i = 0; i < ev.occluders.length; i++) if (boxHit(from, to, ev.occluders[i])) return true;
+      return wallHit(ev.sight, from, to);
+    }
+    /* a tunnel shell or the ground? Walks the line, so ask once per view. */
+    function groundBlocked(from, to) {
+      const T = ev.track;
       let hint = -1, was = -1;
       for (let k = 0; k <= 20; k++) {
         const f = k / 20;
@@ -12021,27 +12103,73 @@ void main() {
         }
         was = now;
         if (k === 0 || k === 20 || now === 1) continue;
-        if (Math.abs(d - edge) < 0.7 && y < T.heightAt(camProj.s, edge) + 1.3) return true;
         if (Math.abs(d) < Math.abs(edge) && y < T.heightAt(camProj.s, d) - 0.1) return true;
         if (ev.ground && Math.abs(d) > Math.abs(edge) + 1 && y < ev.ground(x, z) - 0.2) return true;
       }
       return false;
     }
+    const sightBlocked = (from, to) => solidBlocked(from, to) || groundBlocked(from, to);
 
     const TV_TYPES = { tv: 1, trackside: 1, roof: 1, dockside: 1 };
-    const tvProbe = new THREE.Vector3();
-    /* a low camera outside the barrier would film through the catch fence, so it
-       stands just inside the wall instead (where a photo hole would be) */
+    const tvProbe = new THREE.Vector3(), tvEye = new THREE.Vector3(), tvAim = new THREE.Vector3();
+    /* is there a catch fence on this side (bit 1 left, 2 right) near distance s? */
+    function fencedAt(at, bit) {
+      const T = ev.track;
+      for (let o = -6; o <= 6; o += 6) if (ev.fenced[T.idx(mod(at + o, T.length))] & bit) return true;
+      return false;
+    }
+    /* Sight lines lost, over the stretch of road a camera covers, to barriers,
+       fences, boards, signs, posts and the venue's solid boxes. */
+    function viewLosses(spot, lift) {
+      const T = ev.track;
+      tvEye.set(spot.x, spot.y + lift, spot.z);
+      tunnelFit(tvEye, spot.s, spot.d);
+      let lost = 0;
+      for (let back = -10; back <= 130; back += 10) {
+        const at = mod(spot.s - back, T.length), half = T.frame(at, camFrame).w / 2;
+        for (let j = -1; j <= 1; j++) {
+          T.toWorld(at, j * half * 0.6, camWorld);
+          tvAim.set(camWorld.x, camWorld.y + 0.7, camWorld.z);
+          if (solidBlocked(tvEye, tvAim)) lost++;
+        }
+      }
+      return lost;
+    }
+    /* sets spot.lift to the height step that loses the fewest of them */
+    function clearLift(spot) {
+      let fewest = Infinity;
+      for (let lift = 0; lift <= 5.6; lift += 1.4) {
+        const lost = viewLosses(spot, lift);
+        if (lost < fewest) { fewest = lost; spot.lift = lift; }
+        if (!lost) break;
+      }
+      return fewest;
+    }
+    /* stand a camera spot at lateral offset d instead, keeping its height */
+    function shiftSpot(spot, at, d, high) {
+      const P = ev.track.toWorld(at, d, {});
+      spot.x = P.x; spot.z = P.z; spot.y = P.y + Math.max(1.6, high); spot.d = d;
+      return spot;
+    }
+    /* Where a television camera really stands. A low camera outside the barrier,
+       or any camera behind a catch fence, would film through it, so it moves just
+       inside the wall (a photo hole when low, a crane over the fence when high). */
     function tvSpot(c) {
       let spot = ev.tvSpots.get(c);
       if (!spot) {
         const T = ev.track, pr = T.project(c.x, c.z, -1, {}), lim = T.limitsAt(pr.s, {});
-        const edge = Math.abs(pr.d < 0 ? lim.left : lim.right);
-        spot = { x: c.x, y: c.y, z: c.z, s: c.s, d: c.d };
-        if (Math.abs(pr.d) > edge && c.y - T.heightAt(pr.s, pr.d) < 3.6) {
-          spot.d = Math.sign(pr.d) * (edge - 0.75);
-          const P = T.toWorld(pr.s, spot.d, {});
-          spot.x = P.x; spot.z = P.z; spot.y = P.y + Math.max(1.6, c.y - T.heightAt(pr.s, pr.d));
+        const side = pr.d < 0 ? -1 : 1, edge = Math.abs(side < 0 ? lim.left : lim.right);
+        const high = c.y - T.heightAt(pr.s, pr.d), beyond = Math.abs(pr.d) > edge;
+        spot = { x: c.x, y: c.y, z: c.z, s: c.s, d: c.d, lift: 0 };
+        if (beyond && (high < 3.6 || fencedAt(pr.s, side < 0 ? 1 : 2))) {
+          clearLift(shiftSpot(spot, pr.s, side * (edge - 0.75), high));
+        } else {
+          /* one set well back looks past the lamp posts: try it in front of them */
+          const lost = clearLift(spot);
+          if (lost && Math.abs(pr.d) > edge + 1.5) {
+            const closer = shiftSpot(Object.assign({}, spot), pr.s, side * (edge + 0.6), high);
+            if (clearLift(closer) < lost - 2) spot = closer;
+          }
         }
         ev.tvSpots.set(c, spot);
       }
@@ -12053,8 +12181,26 @@ void main() {
       tunnelFit(out, spot.s, spot.d);
       return out;
     }
-    /* the best placed camera with a clear line to the target, or null */
-    function pickTvCamera(car, target, skip, behind = -25, range = 190) {
+    /* is the car hidden from a lens at `from`? The line to its flank as well as to
+       its middle, or a rail grazing the view would hide half of it */
+    function tvHidden(from, target) {
+      if (sightBlocked(from, target)) return true;
+      tvAim.set(target.x, target.y - 0.25, target.z);
+      return sightBlocked(from, tvAim);
+    }
+    /* a board or post can cover a nose or a tail while the middle stays in view */
+    function tvClipped(from, car) {
+      const fx = Math.sin(car.h), fz = Math.cos(car.h);
+      for (let i = 0; i < 4; i++) {
+        const along = i < 2 ? 2.1 : -2.1, across = i % 2 ? 0.9 : -0.9;
+        tvAim.set(car.x + fx * along - fz * across, car.y + 0.6, car.z + fz * along + fx * across);
+        if (solidBlocked(from, tvAim)) return true;
+      }
+      return false;
+    }
+    /* the best placed camera with a clear line to the target, or null; with
+       `whole`, only one that sees all of the car */
+    function pickTvCamera(car, target, skip, behind = -25, range = 190, whole = false) {
       const T = ev.track, list = T.cameras, found = [];
       for (let i = 0; i < list.length; i++) {
         const c = list[i];
@@ -12067,12 +12213,19 @@ void main() {
         found.push({ c, score });
       }
       found.sort((a, b) => a.score - b.score);
-      for (let i = 0; i < found.length && i < 4; i++) {
-        for (let lift = 0; lift <= 5.6; lift += 1.4) {
-          if (!sightBlocked(tvPosition(found[i].c, lift, tvProbe), target)) { rig.tvLift = lift; return found[i].c; }
+      /* the best four first, preferring a view of the whole car to one of its
+         middle; before giving up, every camera in the wider range */
+      for (let strict = 1; strict >= (whole ? 1 : 0); strict--) {
+        for (let i = 0; i < found.length && (i < 4 || range > 300); i++) {
+          for (let lift = tvSpot(found[i].c).lift; lift <= 5.6; lift += 1.4) {
+            const eye = tvPosition(found[i].c, lift, tvProbe);
+            if (tvHidden(eye, target) || (strict && tvClipped(eye, car))) continue;
+            rig.tvLift = lift;
+            return found[i].c;
+          }
         }
       }
-      return range < 300 ? pickTvCamera(car, target, skip, -60, 320) : null;
+      return range < 300 ? pickTvCamera(car, target, skip, -60, 320, whole) : null;
     }
     /* a camera under the roof, ahead of a car that is inside a tunnel */
     function tunnelPose(car, t, p, l) {
@@ -12137,6 +12290,74 @@ void main() {
       camera.quaternion.setFromEuler(camE);
     }
 
+    /* ── the fixed broadcast cameras ── */
+    const FIXED = { trackside: 1, finish: 1, finishline: 1 };
+    const shot = { s: 0, d: 0, side: 1 };          // where the fixed camera of this frame stands
+    const shotAim = new THREE.Vector3();
+
+    /* Stands the camera of a fixed shot into `out`. Unless the caller says where,
+       it goes inside the barrier and on the road side of the pit wall; braking
+       boards that would stand between it and the cars push it further in. */
+    function standPoint(mode, p, car, out) {
+      const T = ev.track;
+      const track = mode === 'trackside', line = mode === 'finishline';
+      let side = p.side === 'left' || p.side < 0 ? -1 : p.side === 'right' || p.side > 0 ? 1 : track ? 1 : ev.finishSide;
+      const at = Number.isFinite(p.s) ? p.s : track ? car.s + 40 : line ? 0 : 13;
+      const given = Number.isFinite(p.d);
+      let height = Number.isFinite(p.height) ? p.height : track ? 2.6 : line ? 1.9 : 1.7;
+      const half = T.frame(at, camFrame).w / 2;
+      let room = given ? Math.abs(p.d) : half + (track ? 3 : line ? 1.7 : 2.6);
+      if (given) side = p.d < 0 ? -1 : 1;
+      T.limitsAt(at, camLim);
+      const edge = Math.abs(side < 0 ? camLim.left : camLim.right);
+      /* a low lens behind the barrier would film the wall or the catch fence; the
+         line camera looks square across the road, so it may stand on the wall
+         itself, just short of the fence */
+      if (!given) room = Math.min(room, line ? edge + 0.2 : edge - 0.9);
+      else if (room > edge - 0.5 && height < 3.6) room = edge - 0.75;
+      const wall = T.pitWallAt(at), pitSide = wall !== null && side === T.pit.sideSign;
+      const inLane = pitSide && room > Math.abs(wall);
+      if (!given && pitSide) room = Math.min(room, Math.abs(wall) - (line ? 0.1 : 0.5));
+      /* close to the road edge, a board between the lens and the cars would hide them */
+      if (!given || (track && !inLane)) {
+        const before = track ? 60 : line ? 9 : 45, after = track ? 40 : line ? 9 : 5;
+        const boards = ev.boards || T.boards;
+        for (let i = 0; i < boards.length; i++) {
+          const b = boards[i], ahead = sDelta(at, b.s, T.length);
+          if (b.d * side <= 0 || ahead <= -before || ahead >= after) continue;
+          room = Math.min(room, Math.max(half + 0.6, Math.abs(b.d) - 1.2));
+          /* a board just ahead of the lens would fill it: look over the top */
+          if (track && !Number.isFinite(p.height) && ahead > -30 && ahead < 3) height = 3.6;
+        }
+      }
+      shot.s = at; shot.d = side * room; shot.side = side;
+      T.toWorld(at, shot.d, camWorld);
+      out.set(camWorld.x, camWorld.y + height, camWorld.z);
+      tunnelFit(out, at, shot.d);
+    }
+
+    /* Has the fixed shot lost its subject? Two of nose, middle and tail of the
+       car must be out of sight, so a passing post does not count. */
+    function shotHidden(mode, car, from) {
+      const T = ev.track;
+      if (mode === 'finishline') {
+        /* until the car is nearly there, this shot is of the line itself */
+        const reach = Math.abs(shot.d - (car.d || 0)) * 0.75;
+        if (Math.abs(sDelta(0, car.s, T.length)) > reach) {
+          T.toWorld(0, -shot.side * 2, camWorld);
+          shotAim.set(camWorld.x, camWorld.y + 0.45, camWorld.z);
+          return sightBlocked(from, shotAim);
+        }
+      }
+      const fx = Math.sin(car.h) * 1.7, fz = Math.cos(car.h) * 1.7;
+      let hidden = 0;
+      for (let k = -1; k <= 1; k++) {
+        shotAim.set(car.x + fx * k, car.y + 0.7, car.z + fz * k);
+        if (solidBlocked(from, shotAim)) hidden++;
+      }
+      return hidden >= 2 || groundBlocked(from, shotAim.set(car.x, car.y + 0.7, car.z));
+    }
+
     function updateCamera(view, cam, dt) {
       const T = ev.track;
       let mode = cam.mode || 'near';
@@ -12152,11 +12373,31 @@ void main() {
       if (mode === 'dockside' && !dock) mode = 'tv';
       const lookBack = !!cam.lookBack;
       const jumped = car ? (car.x - rig.last.x) ** 2 + (car.z - rig.last.z) ** 2 > 144 : false;
+      /* a fixed shot that cannot see its car gives way to the chase view, and
+         comes back once the view has stayed clear for a moment */
+      if (FIXED[mode]) {
+        standPoint(mode, p, car, camP);
+        const fresh = !!cam.cut || mode !== rig.want || eid !== rig.eid || jumped || !Object.is(p.s, rig.ps) || !Object.is(p.d, rig.pd);
+        rig.want = mode; rig.ps = p.s; rig.pd = p.d;
+        rig.sightIn -= dt;
+        if (fresh || rig.sightIn <= 0) {
+          rig.sightIn = 0.1;
+          if (fresh) { rig.lostFor = 0; rig.clearFor = 0; }
+          if (shotHidden(mode, car, camP)) {
+            rig.clearFor = 0;
+            if (++rig.lostFor >= 2 || fresh) rig.fellBack = true;
+          } else {
+            rig.lostFor = 0;
+            if (++rig.clearFor >= 4 || fresh) rig.fellBack = false;
+          }
+        }
+        if (rig.fellBack) mode = 'near';
+      } else rig.want = '';
       const snap = !!cam.cut || mode !== rig.mode || eid !== rig.eid || jumped || lookBack !== rig.lookBack;
       if (snap) {
         rig.tvCam = mode === 'tv' && !jumped && !cam.cut && mode === rig.mode ? rig.tvCam : null;
         if (!rig.tvCam) { rig.tvCheck = 0; rig.tvLift = 0; }
-        rig.tvHeld = 0; rig.tvBad = 0; rig.ax = 0; rig.az = 0; rig.proj = -1;
+        rig.tvHeld = 0; rig.tvBad = 0; rig.tvPart = 0; rig.ax = 0; rig.az = 0; rig.proj = -1; rig.dockLift = 0;
         if (car) { rig.yaw = car.h; rig.prevU = car.u || car.speed || 0; rig.prevH = car.h; }
       }
       rig.mode = mode; rig.eid = eid; rig.lookBack = lookBack;
@@ -12262,7 +12503,9 @@ void main() {
         const gone = c ? sDelta(car.s, c.s, T.length) : 0;
         if (c && rig.tvCheck <= 0) {
           rig.tvCheck = 0.3;
-          rig.tvBad = sightBlocked(tvPosition(c, rig.tvLift, tvProbe), camL) ? rig.tvBad + 1 : 0;
+          const eye = tvPosition(c, rig.tvLift, tvProbe);
+          rig.tvBad = tvHidden(eye, camL) ? rig.tvBad + 1 : 0;
+          rig.tvPart = !rig.tvBad && tvClipped(eye, car) ? rig.tvPart + 1 : 0;
         }
         const lost = c && (gone < -75 || gone > 330 || (rig.tvHeld > 2.5 && gone < -22));
         const hidden = c && rig.tvBad >= 2;
@@ -12270,7 +12513,12 @@ void main() {
           const next = pickTvCamera(car, camL, hidden ? c : null);
           rig.tvCheck = next ? 0.3 : 0.5;
           if (next !== c) { rig.tvCam = c = next; rig.tvHeld = 0; rig.fov = 0; }
-          rig.tvBad = 0;
+          rig.tvBad = rig.tvPart = 0;
+        } else if (c && rig.tvPart >= 2 && rig.tvHeld > 1.5) {
+          /* part of the car has been covered for a while: cut, but only to a camera that has all of it */
+          const next = pickTvCamera(car, camL, c, -25, 190, true);
+          if (next) { rig.tvCam = c = next; rig.tvHeld = 0; rig.fov = 0; }
+          rig.tvPart = 0; rig.tvCheck = 0.6;
         }
         const t = c ? null : tunnelAt(car.s, 0);
         if (c) tvPosition(c, rig.tvLift, camP);
@@ -12289,7 +12537,13 @@ void main() {
         const paired = !!other && (other.x - car.x) ** 2 + (other.z - car.z) ** 2 < 45 * 45;
         camL.set(car.x, car.y + 0.6, car.z);
         if (paired) camL.set((car.x + other.x) / 2, (car.y + other.y) / 2 + 0.6, (car.z + other.z) / 2);
-        for (let lift = 0; lift <= 4.2; lift += 1.4) if (!sightBlocked(tvPosition(dock, lift, camP), camL)) break;
+        /* it only ever rises during a shot, so a passing obstacle cannot make it bob */
+        let lift = Math.max(rig.dockLift, tvSpot(dock).lift);
+        if (sightBlocked(tvPosition(dock, lift, camP), camL)) {
+          for (let up = lift + 1.4; up <= 5.6; up += 1.4) if (!sightBlocked(tvPosition(dock, up, tvProbe), camL)) { lift = up; break; }
+        }
+        rig.dockLift = lift;
+        tvPosition(dock, lift, camP);
         camera.position.copy(camP);
         const dist = Math.max(5, camP.distanceTo(camL));
         const span = paired ? Math.max(7, Math.hypot(other.x - car.x, other.z - car.z) * 1.35 + 5) : 7;
@@ -12297,44 +12551,16 @@ void main() {
         fov = p.fov || clamp(2 * Math.atan(span / 2 / dist / Math.max(1, camera.aspect)) / DEG * 1.15, 10, 50);
         near = 0.4;
       } else if (mode === 'trackside') {
-        const s = Number.isFinite(p.s) ? p.s : car.s + 40;
-        const half = T.frame(s, camFrame).w / 2;
-        const d = Number.isFinite(p.d) ? p.d : (p.side === 'left' || p.side < 0 ? -1 : 1) * (half + 3);
-        T.toWorld(s, d, camWorld);
-        camP.set(camWorld.x, camWorld.y + (Number.isFinite(p.height) ? p.height : 2.6), camWorld.z);
-        tunnelFit(camP, s, d);
+        /* camP was set by standPoint above */
         camL.set(car.x, car.y + 0.65, car.z);
         camera.position.copy(camP);
         const dist = Math.max(3, camP.distanceTo(camL));
         fov = p.fov || clamp(2 * Math.atan(5.5 / 2 / dist) / DEG * 1.2, 9, 58);
         near = 0.4;
       } else if (mode === 'finish' || mode === 'finishline') {
-        const line = mode === 'finishline';
-        let side = p.side === 'left' || p.side < 0 ? -1 : p.side === 'right' || p.side > 0 ? 1 : ev.finishSide;
-        const s = Number.isFinite(p.s) ? p.s : line ? 0 : 13;
-        T.limitsAt(s, camLim);
-        const edge = side < 0 ? camLim.left : camLim.right;
-        /* close to the road edge, so cars come at the lens through the line instead of passing side-on */
-        const half = T.frame(s, camFrame).w / 2;
-        let d = Number.isFinite(p.d) ? p.d : line ? side * (half + 1.7)
-          : side * Math.min(Math.abs(edge) - 0.9, half + 2.6);
-        if (!Number.isFinite(p.d)) {
-          /* a braking board between the lens and the cars hides them: stay on the road side of it */
-          const reach = line ? 9 : 45;
-          const boards = ev.boards || T.boards;
-          for (let i = 0; i < boards.length; i++) {
-            const b = boards[i];
-            const ahead = sDelta(s, b.s, T.length);
-            if (b.d * side > 0 && ahead > -reach && ahead < (line ? 9 : 5)) {
-              d = side * Math.min(Math.abs(d), Math.max(T.frame(s, camFrame).w / 2 + 0.6, Math.abs(b.d) - 1.2));
-            }
-          }
-        }
-        T.toWorld(s, d, camWorld);
-        camP.set(camWorld.x, camWorld.y + (Number.isFinite(p.height) ? p.height : line ? 1.9 : 1.7), camWorld.z);
         const other = otherCar(view, cam, car);
-        if (line) {
-          T.toWorld(0, -side * 2, camWorld);
+        if (mode === 'finishline') {
+          T.toWorld(0, -shot.side * 2, camWorld);
           camL.set(camWorld.x, camWorld.y + 0.45, camWorld.z);
           fov = p.fov || vfov(74);
         } else {
@@ -12477,7 +12703,8 @@ void main() {
         bakeLamps: (geometry, matrixWorld) => bakeLamps(geometry, matrixWorld),
         groundHeight: (x, z) => (ev && ev.ground ? ev.ground(x, z) : 0),
         /* a layer may declare a large solid object so TV cameras look elsewhere */
-        occluder: ({ x, z, h = 0, length, width, y0, y1 }) => { ev.occluders.push(occluder(x, z, h, length, width, y0, y1)); },
+        /* grown a little: roofs and trim overhang the declared footprint */
+        occluder: ({ x, z, h = 0, length, width, y0, y1 }) => { ev.occluders.push(occluder(x, z, h, length, width, y0, y1, 0.6)); },
       };
     }
 
@@ -12495,6 +12722,67 @@ void main() {
       ev.layerObjects = scene.children.filter(o => !before.has(o));
       /* a venue that draws its own water replaces the plain surface */
       if (ev.water && layerHasWater(ev.layerObjects, ev.track.seaLevel)) ev.water.visible = false;
+    }
+    /* Signs, containers, trees and the full length of cliffs, which the venue does
+       not declare as solid: their outlines, for the sight-line test. */
+    function sceneryBlockers() {
+      const T = ev.track;
+      for (const f of T.features) {
+        if (f.type !== 'cliff' || f.s0 === undefined) continue;
+        const side = f.side === 'left' ? -1 : 1, len = T.sForward(f.s0, f.s1), H = (f.height || 14) * 0.85;
+        const n = Math.max(2, Math.round(len / 6));
+        for (let i = 0, prev = null; i <= n; i++) {
+          const s = mod(f.s0 + i * len / n, T.length);
+          const P = T.toWorld(s, side * (T.frame(s, {}).w / 2 + (f.dist === undefined ? 20 : f.dist)), {});
+          if (prev) wallSeg(ev, prev.x, prev.z, P.x, P.z, prev.y - 1, prev.y + H, P.y - 1, P.y + H);
+          prev = P;
+        }
+      }
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Matrix4();
+      const span = (p, q) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2;
+      const panels = o => {
+        const pos = o.geometry.attributes.position, idx = o.geometry.index;
+        const n = idx ? idx.count : pos.count;
+        for (let i = 0; i + 2 < n; i += 3) {
+          a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld);
+          b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(o.matrixWorld);
+          c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(o.matrixWorld);
+          const lo = Math.min(a.y, b.y, c.y), hi = Math.max(a.y, b.y, c.y);
+          let p = a, q = b;
+          if (span(a, c) > span(p, q)) q = c;
+          if (span(b, c) > span(p, q)) { p = b; q = c; }
+          if (hi - lo > 0.4 && span(p, q) > 0.36) wallSeg(ev, p.x, p.z, q.x, q.z, lo, hi);
+        }
+      };
+      const instances = (o, kind) => {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const { min, max } = o.geometry.boundingBox;
+        const corner = (out, x, z) => out.set(x, min.y, z).applyMatrix4(m);
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m);
+          m.premultiply(o.matrixWorld);
+          const base = corner(a, (min.x + max.x) / 2, (min.z + max.z) / 2).y;
+          const tall = b.set(0, max.y, 0).applyMatrix4(m).y - b.set(0, min.y, 0).applyMatrix4(m).y;
+          if (kind === 'box') {                      // a shipping container: its four faces
+            for (let k = 0; k < 4; k++) {
+              corner(b, k === 1 || k === 2 ? max.x : min.x, k >= 2 ? max.z : min.z);
+              corner(c, k === 0 || k === 1 ? max.x : min.x, k === 1 || k === 2 ? max.z : min.z);
+              wallSeg(ev, b.x, b.z, c.x, c.z, base, base + tall);
+            }
+          } else {                                   // a tree: the body of its crown
+            const r = corner(b, max.x, (min.z + max.z) / 2).distanceTo(a) * 0.6;
+            postSeg(ev, a.x, a.z, r, base + tall * (kind === 'palm' ? 0.72 : 0.2), base + tall * 0.88);
+          }
+        }
+      };
+      for (const root of ev.layerObjects) {
+        root.updateMatrixWorld(true);
+        root.traverse(o => {
+          if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+          if (o.name.startsWith('sc:sign')) panels(o);
+          else if (o.isInstancedMesh && o.name.startsWith('sc:inst:')) instances(o, o.name.slice(8));
+        });
+      }
     }
     function layerHasWater(objects, seaLevel) {
       let found = false;
@@ -12533,6 +12821,7 @@ void main() {
       ev = {
         track: T, env: opts.env || null, entrants: new Map(), res: [], group: new THREE.Group(), lamps: [],
         headPick: [], layers: [], layerObjects: [], ground: null, water: null, dyn: {}, finishSide: 1, occluders: [], tvSpots: new Map(),
+        walls: [], sight: null, fenced: new Uint8Array(T.n),     // sight-line blockers; fence bits 1 left, 2 right
       };
       for (const e of opts.entrants || []) ev.entrants.set(e.eid, e);
       const finishCam = T.cameras.find(c => c.type === 'finish');
@@ -12543,6 +12832,8 @@ void main() {
       ev.ctx = makeContext(T, ev.env);
       updateLighting(0, true);
       buildLayers();
+      sceneryBlockers();
+      indexWalls(ev);
       ev.field = P1.cars && P1.cars.createField ? P1.cars.createField(scene, m => patchMaterial(m, 'car', U)) : null;
       for (const e of ev.entrants.values()) {
         const rec = carRecord(e.eid, e.vehicleId, e);
@@ -12748,7 +13039,7 @@ void main() {
       carLighting(view);
       followShadow(car);
       emitRivals(car && !cam.lookBack && (mode === 'cockpit' || mode === 'nose' || mode === 'hood') ? car : null);
-      world.dynamic(ev, view, car, camera, dt, time, mode, cam.line);
+      world.dynamic(ev, view, car, camera, dt, time, rig.mode || mode, cam.line);      // a fallen-back shot is a chase view
       for (const layer of ev.layers) {
         if (!layer.update) continue;
         try { layer.update(ev.ctx, view, dt); }
@@ -12837,6 +13128,8 @@ void main() {
       get scene() { return scene; },
       get renderer() { return gl; },
       get quality() { return Q; },
+      /* the view actually shown: a blocked broadcast request reads 'near' */
+      get cameraMode() { return rig.mode; },
       groundHeight: (x, z) => (ev && ev.ground ? ev.ground(x, z) : 0),
     };
   };
@@ -13124,6 +13417,16 @@ void main() {
             const n = out[i];
             const start = walked;
             walked += len;
+            /* what a sight line can hit along this stretch */
+            if (P.type === 'armco') wallAlong(ev, P, Q2, n, out[i + 1], 0.08, 0.3, 1.02);
+            else if (P.type === 'tyres') wallAlong(ev, P, Q2, n, out[i + 1], 0.37, 0, 0.92);
+            else if (P.type === 'concrete') {
+              wallAlong(ev, P, Q2, n, out[i + 1], 0.25, -0.7, 1.06);
+              if (P.fence) {
+                wallAlong(ev, P, Q2, n, out[i + 1], 0.45, 1.06, 2.9);
+                ev.fenced[T.idx(P.s)] |= side < 0 ? 1 : 2;
+              }
+            }
             if (P.type === 'armco') {
               for (let m = Math.ceil(start / 3.8) * 3.8; m < walked; m += 3.8) {
                 const f = (m - start) / (len || 1);
@@ -13251,6 +13554,10 @@ void main() {
       extrude(wall, wallRows, outwards(wallRows, side), [[-0.18, -0.2], [-0.16, 1.0], [-0.12, 1.06], [0.12, 1.06], [0.16, 1.0], [0.18, -0.2]],
         (p, k) => (k === 2 ? cap : body), null, 3);
       add(ev, wall.build(), lambert(ev, { vertexColors: true, map: texture('concrete') }), { cast: true });
+      for (let i = 0; i + 1 < wallRows.length; i++) {
+        const a = wallRows[i], b = wallRows[i + 1];
+        wallSeg(ev, a.x, a.z, b.x, b.z, a.y - 0.2, a.y + 1.06, b.y - 0.2, b.y + 1.06);
+      }
 
       /* timing stands on the wall, one per team */
       const stands = new Mesher({ color: true });
@@ -13265,6 +13572,9 @@ void main() {
         for (const dz of [-1.1, 1.1]) box(stands, P.x + Math.sin(f.h) * dz, P.y + 1.15, P.z + Math.cos(f.h) * dz, f.h, 0.08, 2.3, 0.08, color('#8a9096'));
         box(stands, P.x, P.y + 2.36, P.z, f.h, 1.15, 0.1, 2.6, main);
         box(stands, P.x, P.y + 1.55, P.z, f.h, 0.1, 0.55, 1.9, color('#141619'));
+        const ax = Math.sin(f.h), az = Math.cos(f.h);
+        wallSeg(ev, P.x - ax * 0.95, P.z - az * 0.95, P.x + ax * 0.95, P.z + az * 0.95, P.y + 1.27, P.y + 1.83);    // screens
+        ev.occluders.push(occluder(P.x, P.z, f.h, 2.6, 1.15, P.y + 2.31, P.y + 2.41));                              // roof
       });
       add(ev, stands.build(), lambert(ev, { vertexColors: true }), { cast: true });
 
@@ -13291,6 +13601,8 @@ void main() {
       mesh.rotation.y = f.h + Math.PI;
       mesh.updateMatrix();
       ev.dyn.glow.push(mat);
+      const sx = -Math.cos(f.h) * width / 2, sz = Math.sin(f.h) * width / 2;
+      wallSeg(ev, P.x - sx, P.z - sz, P.x + sx, P.z + sz, P.y + base, P.y + base + heightM);
       const pole = new Mesher({ color: true });
       box(pole, P.x, P.y + base / 2, P.z, f.h, 0.07, base, 0.07, color('#73797f'));
       add(ev, pole.build(), lambert(ev, { vertexColors: true }), { cast: true });
@@ -13364,6 +13676,7 @@ void main() {
         /* seen from behind: two braces across the plate */
         for (const y of [0.25, 0.85]) box(posts, P.x + fx * 0.09, y0 + y, P.z + fz * 0.09, f.h, W - 0.1, 0.07, 0.04, grey);
         for (const s of [-0.5, 0.5]) box(posts, P.x + rx * s + fx * 0.08, P.y + 0.4, P.z + rz * s + fz * 0.08, f.h, 0.08, 0.85, 0.08, grey);
+        wallSeg(ev, L[0], L[1], R2[0], R2[1], y0 - 0.05, y0 + H + 0.05);
       }
       const high = !!host.settings().highContrastBoards;
       const tex = texture(high ? 'boardsHigh' : 'boards', { clamp: true });
@@ -13398,6 +13711,10 @@ void main() {
         const [x, z] = at(d);
         box(frame, x, f.y + 6.35, z, f.h, 0.08, 1.2, 0.08, steel);
       }
+      /* for sight lines: the two posts, the beams with the banner, and the lights */
+      for (const d of [dl, dr]) postSeg(ev, ...at(d), 0.2, f.y, f.y + 6.9);
+      wallSeg(ev, ...at(dl), ...at(dr), f.y + 5.65, f.y + 7.1);
+      wallSeg(ev, ...at(-2.45), ...at(2.45), f.y + 4.6, f.y + 5.65);
       /* light units */
       const onPos = [];
       for (let i = 0; i < 5; i++) {
@@ -13657,6 +13974,8 @@ void main() {
         box(frames, P.x + fx * 0.06, P.y + 2.1, P.z + fz * 0.06, f.h, 1.06, 0.78, 0.05, color('#8b9198'));
         box(frames, P.x + fx * 0.11, P.y + 2.04, P.z + fz * 0.11, f.h, 0.55, 0.36, 0.06, color('#777d84'));
         mats.push(matrixOf(P.x - fx * 0.01, P.y + 2.1, P.z - fz * 0.01, f.h + Math.PI, 1, 1, 1));
+        /* hides things only from a lens too far away to clip it (see lensClip) */
+        wallSeg(ev, P.x + fz * 0.53, P.z - fx * 0.53, P.x - fz * 0.53, P.z + fx * 0.53, P.y + 1.7, P.y + 2.5, P.y + 1.7, P.y + 2.5, 12);
         at.push(s);
       }
       /* a panel right in front of a broadcast lens would hide the cars: clip it
@@ -14287,6 +14606,9 @@ float swell(vec2 p) { return sn(p * 0.16 + vec2(uTime * 0.16, uTime * 0.07)) + 0
         const h = l.y - l.gy;
         const fx = Math.sin(l.yaw), fz = Math.cos(l.yaw);
         if (l.kind === 'pole') {
+          postSeg(ev, l.x, l.z, 0.2, l.gy, l.y);
+          /* a knee-high lamp head is in a low camera's way too */
+          if (h < 3.5) wallSeg(ev, l.x + fx * 1.75 - fz * 0.43, l.z + fz * 1.75 + fx * 0.43, l.x + fx * 1.75 + fz * 0.43, l.z + fz * 1.75 - fx * 0.43, l.y - 0.18, l.y + 0.05);
           posts.push(matrixOf(l.x, l.gy + h / 2, l.z, l.yaw, 1, h, 1));
           arms.push(matrixOf(l.x + fx * 0.8, l.y, l.z + fz * 0.8, l.yaw, 0.09, 0.09, 1.7));
           heads.push(matrixOf(l.x + fx * 1.75, l.y - 0.05, l.z + fz * 1.75, l.yaw, 0.85, 0.2, 0.52));
@@ -17260,9 +17582,9 @@ float swell(vec2 p) { return sn(p * 0.16 + vec2(uTime * 0.16, uTime * 0.07)) + 0
      Every paint triangle knows its position on the car, so patterns are
      written in car space: stripes stay straight across panels.          */
   const PATTERNS = [
-    { id: 'stripe', name: 'Centre stripe' }, { id: 'split', name: 'Split nose' }, { id: 'checker', name: 'Fading checker' },
+    { id: 'stripe', name: 'Center stripe' }, { id: 'split', name: 'Split nose' }, { id: 'checker', name: 'Fading checker' },
     { id: 'tips', name: 'Painted tips' }, { id: 'fin', name: 'Spine and fin' }, { id: 'bands', name: 'Raked bands' },
-    { id: 'panels', name: 'Side panels' }, { id: 'outline', name: 'Outline' }, { id: 'blocks', name: 'Colour blocks' },
+    { id: 'panels', name: 'Side panels' }, { id: 'outline', name: 'Outline' }, { id: 'blocks', name: 'Color blocks' },
     { id: 'offset', name: 'Offset stripes' }, { id: 'solid', name: 'Solid' },
   ];
   const DECALS = [{ id: 'none', name: 'None' }, { id: 'chevrons', name: 'Chevrons' }, { id: 'rings', name: 'Rings' }, { id: 'slashes', name: 'Slashes' }, { id: 'arrow', name: 'Arrow' }];
@@ -18396,8 +18718,8 @@ float swell(vec2 p) { return sn(p * 0.16 + vec2(uTime * 0.16, uTime * 0.07)) + 0
       /* the label is squeezed rather than spilling off its badge in a wider font */
       const badge = (bx, by, w, label, bg, fg) => { x.fillStyle = bg; x.fillRect(bx, by, w, 24); x.fillStyle = fg; x.textAlign = 'center'; x.font = '900 17px system-ui, sans-serif'; x.fillText(label, bx + w / 2, by + 18, w - 8); };
       if (punct) badge(6, 114, 106, 'PUNCTURE', '#ff4757', '#ffffff');
-      else if (hot) badge(6, 114, 106, 'TYRE HOT', '#ff8a1e', '#120a02');
-      else if (cold) badge(6, 114, 106, 'TYRE COLD', '#3aa0ff', '#031222');
+      else if (hot) badge(6, 114, 106, 'TIRE HOT', '#ff8a1e', '#120a02');
+      else if (cold) badge(6, 114, 106, 'TIRE COLD', '#3aa0ff', '#031222');
       if (drs) badge(208, 114, 106, this.vid[0] === 'F' ? 'WING OPEN' : 'WING', '#3ddc84', '#03180c');
       else if (deploy) badge(208, 114, 106, 'BOOST', '#b476ff', '#120425');
       if (ers) {
@@ -20717,7 +21039,7 @@ varying vec3 vScGlow;
     }
     cyl(kit.solid, F.sub(tu, 0, -3.4, Math.PI / 4), 0, 21.75, 0, 4.1, 0.15, 3.6, 4, roof, '');
     cyl(kit.solid, F, tu, 25.3, -3.4, 0.07, 0.07, 2.0, 5, C('#c9a640'));
-    panel(kit.sign, F, -3, 3.55, 0.12, 11, 2.75, nameArt(W.atlas, 'HARBOUR MASTER', '#12314a', '#f1ead8', '#c9a640'));
+    panel(kit.sign, F, -3, 3.55, 0.12, 11, 2.75, nameArt(W.atlas, 'HARBOR MASTER', '#12314a', '#f1ead8', '#c9a640'));
     box(kit.solid, F, -3, 1.35, 0.1, 2.2, 2.7, 0.2, C('#233a4a'), 'back bottom');
     for (let i = 0; i < 4; i++) flag(kit, F.wx(-L / 2 + 1 + i * 2.2, 1.4), F.y, F.wz(-L / 2 + 1 + i * 2.2, 1.4), 7.5, 1.9, 1.15, [['#1f6fb2', '#f2efe6'], ['#e2a11b', '#1d2b3a'], ['#c0392b', '#f2efe6'], ['#13807c', '#efe8d6']][i], i);
     loiter(W, F, -L / 2 + 1, L / 2 - 1, 0.6, 2.6, 0, 9, { team: null });
@@ -22721,7 +23043,7 @@ varying vec3 vScGlow;
     let st = STATUS[flags.state] || STATUS.green;
     if (phase === 'grid' || phase === 'countdown') st = ['ON THE GRID', '#2b3a55', '#fff'];
     else if (phase === 'formation') st = ['FORMATION LAP', '#2b3a55', '#fff'];
-    else if (phase === 'finishing' || phase === 'complete') st = ['CHEQUERED FLAG', '#f4f1e8', '#14161b'];
+    else if (phase === 'finishing' || phase === 'complete') st = ['CHECKERED FLAG', '#f4f1e8', '#14161b'];
     x.fillStyle = st[1]; x.fillRect(418, 14, 204, 36);
     x.fillStyle = st[2]; x.textAlign = 'center'; x.font = `800 18px ${FONT}`; x.fillText(st[0], 520, 33, 192);
     if (!cars.length) {
@@ -26483,7 +26805,7 @@ void main() {
     radiator: ['Radiator', 'running hot'],
     body: ['Bodywork', 'more drag'],
     engine: ['Engine', 'less power'],
-    puncture: ['Puncture', 'tyre losing grip'],
+    puncture: ['Puncture', 'tire losing grip'],
   };
   const SEVERITY = ['', 'light', 'moderate', 'heavy'];
   const sev = v => (v < 0.02 ? 0 : v < 0.25 ? 1 : v < 0.55 ? 2 : 3);
@@ -27485,7 +27807,7 @@ void main() {
   function pitRows(sim, entry) {
     const car = entry.car, d = car.dmg || {};
     const rows = [{
-      id: 'compound', name: 'Tyres',
+      id: 'compound', name: 'Tires',
       value: p => (p.compound ? D.TYRE_COMPOUNDS[p.compound]?.name || p.compound : 'Keep'),
       step: (p, dir) => {
         const list = [null, ...COMPOUNDS];
@@ -27536,7 +27858,7 @@ void main() {
     if (pit.request) {
       if (requested) {
         sim.cancelPit?.(eid);
-        p.note = 'Stop cancelled';
+        p.note = 'Stop canceled';
       } else {
         const empty = !p.plan.compound && !Object.values(p.plan.repairs).some(Boolean) && !p.plan.fuel;
         if (empty) { p.plan = recommended(sim, entry); p.note = 'Recommended stop requested'; }
@@ -27591,7 +27913,7 @@ void main() {
     const foot = [
       `Stationary about ${t.stop.toFixed(1)} s${t.exact ? '' : ' (estimate)'}${t.loss > 0 ? ` · stop costs about ${Math.round(t.loss)} s` : ''}`,
       p.note || (locked ? 'Stop is locked in' : `${label('pitSelect')} select · ${label('pitChange')} change · ${label('pitRequest', 'drive')} ${requested ? 'cancel' : 'request'}`),
-      sim.weather && rec !== car.compound ? `Recommended tyre: ${D.TYRE_COMPOUNDS[rec].name}` : '',
+      sim.weather && rec !== car.compound ? `Recommended tire: ${D.TYRE_COMPOUNDS[rec].name}` : '',
     ].filter(Boolean);
     const footSig = foot.join('|');
     if (ui.pitFoot._sig !== footSig) {
@@ -27807,13 +28129,13 @@ void main() {
       rain: { vehicleId: 'G01', circuit: 'harbor', start: 'flying', camera: 'near', conditions: { weather: 'heavyrain', surface: 'wet', allowRain: true, time: 'afternoon', clock: 15.5 }, compound: 'wet',
         how: 'Drive the first sector in heavy rain without leaving the track.' },
       tyres: { vehicleId: 'G01', circuit: 'solara', start: 'flying', camera: 'near', compound: 'medium',
-        how: 'Two laps. The score is the share of time all four tyres spend in their temperature window.' },
+        how: 'Two laps. The score is the share of time all four tires spend in their temperature window.' },
       passing: { vehicleId: 'G01', circuit: 'harbor', start: 'flying', camera: 'near', rival: true,
         how: 'Pass the car ahead without touching it, then stay ahead past the next corner.' },
       pit: { vehicleId: 'T01', circuit: 'harbor', start: 'pit', camera: 'near', noPitAssist: true,
         how: 'Leave your box, drive a lap, then enter the pit lane at the limit and stop in your box.' },
       energy: { vehicleId: 'F01', circuit: 'harbor', start: 'flying', camera: 'near',
-        how: 'One lap. Recover energy when braking and deploy it on the straights without running flat.' },
+        how: 'One lap. Recover energy when braking and deploy it on the straights without running out.' },
     },
     lowerIsBetter: l => l.gold < l.bronze,
     medalFor(l, v) {
@@ -27993,7 +28315,7 @@ void main() {
         st.total = (st.total || 0) + dt;
         const laps = sim.entries[st.eid]?.lap || 0;
         k.live = `In window ${Math.round(st.sum / st.total * 100)}% · lap ${Math.min(2, laps + 1)} of 2`;
-        if (laps >= 2) finish(st.sum / st.total, `Tyres in their window for ${Math.round(st.sum / st.total * 100)}% of two laps.`);
+        if (laps >= 2) finish(st.sum / st.total, `Tires in their window for ${Math.round(st.sum / st.total * 100)}% of two laps.`);
       },
       passing(car, now, st) {
         const other = sim.entries.find(e => e && e.eid !== st.eid);
@@ -28044,7 +28366,7 @@ void main() {
         st.used = (st.used || 0) + (car.deployW || 0) * dt;
         const left = car.energy / D.ERS.capacity;
         k.live = `Deployed ${(st.used / 1e6).toFixed(2)} MJ · store ${Math.round(left * 100)}%`;
-        if (left < 0.02) finish(null, 'The energy store ran flat.');
+        if (left < 0.02) finish(null, 'The energy store ran out.');
         else if (laps > st.start) finish(st.used / 1e6, `${(st.used / 1e6).toFixed(2)} MJ deployed on one lap.`);
       },
     };
@@ -28446,7 +28768,7 @@ void main() {
       box.append(noteList([
         ['At the start', w.text(w.start, w.weather, w.clock)],
         ['At the finish', w.text(w.finish, w.endWeather, w.endClock)],
-        ['Suggested tyre', `${D.TYRE_COMPOUNDS[w.start.compound]?.name || w.start.compound}. ${w.start.reason || ''}`],
+        ['Suggested tire', `${D.TYRE_COMPOUNDS[w.start.compound]?.name || w.start.compound}. ${w.start.reason || ''}`],
       ]));
       for (const n of w.start.notes || []) box.append(h('p.small.warn', n));
     }
@@ -28505,7 +28827,7 @@ void main() {
   const DIFFICULTY_OPTIONS = [{ value: 'gentle', label: 'Gentle' }, { value: 'club', label: 'Club' }, { value: 'expert', label: 'Expert' }];
   const DAMAGE_OPTIONS = [{ value: 'cosmetic', label: 'Cosmetic', sub: 'looks only' }, { value: 'reduced', label: 'Reduced' }, { value: 'full', label: 'Full' }];
   const FORMAT_OPTIONS = [{ value: 'short', label: 'Short', sub: 'one-lap qualifying, race' }, { value: 'standard', label: 'Standard', sub: 'practice, 5-minute qualifying' }, { value: 'long', label: 'Long', sub: 'practice, 10-minute qualifying' }];
-  const PAINT_OPTIONS = [{ value: 'team', label: 'Team colours' }, { value: 'garage', label: 'My garage design' }];
+  const PAINT_OPTIONS = [{ value: 'team', label: 'Team colors' }, { value: 'garage', label: 'My garage design' }];
   const defaultDifficulty = () => (DIFFICULTY_OPTIONS.some(o => o.value === settings().difficulty) ? settings().difficulty : 'club');
   /* keeps a saved choice valid as cars, circuits and teams are looked up */
   function sane(st) {
@@ -28649,7 +28971,7 @@ void main() {
     { id: 'gallery', name: 'Highlights', sub: 'Saved replays', run: () => UI.push('gallery') },
     { id: 'profiles', name: 'Profiles', sub: 'Drivers and saves', run: () => UI.push('profiles') },
     { id: 'settings', name: 'Settings', sub: 'Driving, camera, display, controls', run: () => UI.push('settings') },
-    { id: 'access', name: 'Accessibility', sub: 'Text, colour and motion', run: () => UI.push('settings', { tab: 'display' }) },
+    { id: 'access', name: 'Accessibility', sub: 'Text, color and motion', run: () => UI.push('settings', { tab: 'display' }) },
   ];
   S.addHomeEntry = function (entry) {
     if (!entry?.id || typeof entry.run !== 'function') throw new Error('a home entry needs an id and a run function');
@@ -28840,7 +29162,7 @@ void main() {
       ${wheels}
     </svg>`);
     art.querySelector('text').textContent = String(number);
-    art.setAttribute('aria-label', `${D.CLASSES[classId]?.name || ''} car in ${team.name} colours, number ${number}`);
+    art.setAttribute('aria-label', `${D.CLASSES[classId]?.name || ''} car in ${team.name} colors, number ${number}`);
     return art;
   }
 
@@ -29214,12 +29536,12 @@ void main() {
           v => { st.classId = v; st.vehicleId = D.vehicleList(v)[0].id; st.compound = 'auto'; }),
         choice('car', 'Car', () => D.vehicleList(st.classId).map(v => ({ value: v.id, label: v.name, sub: ({ balanced: 'Balanced', agile: 'Agile', straight: 'Straight-line speed' })[v.character] || v.character })),
           () => st.vehicleId, v => { st.vehicleId = v; }),
-        choice('team', 'Team colours', D.TEAMS.map(t => ({ value: t.id, label: t.name, swatch: t.colors.base })), () => st.teamId, v => { st.teamId = v; }),
+        choice('team', 'Team colors', D.TEAMS.map(t => ({ value: t.id, label: t.name, swatch: t.colors.base })), () => st.teamId, v => { st.teamId = v; }),
         choice('number', 'Race number', FREE_NUMBERS.map(n => ({ value: n, label: '#' + n })), () => st.number, v => { st.number = v; }),
         choice('paint', 'Paint', PAINT_OPTIONS, () => st.paint, v => { st.paint = v; }),
         choice('finish', 'Paint finish', [{ value: 'gloss', label: 'Gloss' }, { value: 'metallic', label: 'Metallic' }, { value: 'satin', label: 'Satin' }, { value: 'matte', label: 'Matte' }],
           () => st.finish, v => { st.finish = v; }, { disabled: () => st.paint === 'garage' }),
-        choice('compound', 'Starting tyres', [{ value: 'auto', label: 'Automatic', sub: 'matched to the conditions' }, ...Object.values(D.TYRE_COMPOUNDS).map(t => ({ value: t.id, label: t.name }))],
+        choice('compound', 'Starting tires', [{ value: 'auto', label: 'Automatic', sub: 'matched to the conditions' }, ...Object.values(D.TYRE_COMPOUNDS).map(t => ({ value: t.id, label: t.name }))],
           () => st.compound, v => { st.compound = v; }),
       ],
       circuit: () => [
@@ -29375,7 +29697,7 @@ void main() {
       preview.append(specRows([
         ['Air', `${Math.round(info.airTemp)} °C`], ['Track', `${Math.round(info.trackTemp)} °C`],
         ['Visibility', vis], ['Road', info.wetness > 0.5 ? 'Soaked' : info.wetness > 0.12 ? 'Wet' : info.snowCover > 0.05 ? 'Snow covered' : info.wetness > 0.02 ? 'Damp' : 'Dry'],
-        ['Suggested tyre', D.TYRE_COMPOUNDS[info.compound]?.name || info.compound],
+        ['Suggested tire', D.TYRE_COMPOUNDS[info.compound]?.name || info.compound],
         /* the suggested tyre now, against the same tyre on a dry road */
         Number.isFinite(info.grip) && P1.weather.gripFactor ? ['Expected grip', `${Math.round(info.grip / P1.weather.gripFactor(info.compound) * 100)}% of dry`] : null,
         ['Lights', c.clock < 6.5 || c.clock > 18.8 ? 'Needed' : 'Daylight'],
@@ -29465,7 +29787,7 @@ void main() {
       aid('tc', 'Traction control', 'Cuts power when the driven wheels spin.'),
       aid('stability', 'Stability control', 'Brakes single wheels to stop a slide from becoming a spin.'),
       UI.choice({
-        key: 'aid:racingLine', label: 'Racing line', help: 'Draws the racing line on the road: not at all, ahead of corners only, or all the way round.',
+        key: 'aid:racingLine', label: 'Racing line', help: 'Draws the racing line on the road: not at all, ahead of corners only, or all the way around.',
         options: [{ value: 'off', label: 'Off' }, { value: 'corners', label: 'Corners' }, { value: 'full', label: 'Full lap' }],
         get: () => settings().assists?.racingLine, set: v => set('racingLine', v),
       }),
@@ -29494,7 +29816,7 @@ void main() {
   const SETTINGS_TABS = [
     { id: 'driving', label: 'Driving', keys: ['units', 'difficulty', 'assists'], about: 'Aids and opposition. Changes apply to Race Now and to your next event.' },
     { id: 'camera', label: 'Camera', keys: ['camera', 'fov', 'seatHeight', 'seatFore', 'horizonLock', 'lookSpeed', 'haloVisible'], about: 'How you see the road. You can also switch view while driving.' },
-    { id: 'display', label: 'HUD and access', keys: ['hud', 'hudScale', 'pitSide', 'uiScale', 'captions', 'colorAssist', 'highContrastBoards', 'reducedMotion', 'reducedFlash'], about: 'Readability, colour and motion comfort.' },
+    { id: 'display', label: 'HUD and access', keys: ['hud', 'hudScale', 'pitSide', 'uiScale', 'captions', 'colorAssist', 'highContrastBoards', 'reducedMotion', 'reducedFlash'], about: 'Readability, color and motion comfort.' },
     { id: 'graphics', label: 'Graphics', keys: ['graphics', 'crowdDensity', 'crowdMotion'], about: 'Quality against frame rate. Graphics never change the physics.' },
     { id: 'race', label: 'After the race', keys: ['finishReplay', 'raceNowUseMyConditions'], about: 'Finish replay and Race Now preferences.' },
   ];
@@ -29502,7 +29824,7 @@ void main() {
     driving: () => [
       pChoice('units', 'Speed units', [{ value: 'kmh', label: 'km/h' }, { value: 'mph', label: 'mph' }], 'Used for speeds in the HUD and menus.'),
       pChoice('difficulty', 'Difficulty', [{ value: 'gentle', label: 'Gentle' }, { value: 'club', label: 'Club' }, { value: 'expert', label: 'Expert' }],
-        'Changes how consistently the other drivers brake, place the car, look after tyres and react. It never changes their grip or power.'),
+        'Changes how consistently the other drivers brake, place the car, look after tires and react. It never changes their grip or power.'),
       group('Driving aids'),
       ...assistRows(),
       pToggle('assists.autoClutch', 'Automatic clutch', 'Handles the clutch at the start and in gear changes.'),
@@ -29510,7 +29832,7 @@ void main() {
       pToggle('assists.pitAssist', 'Pit lane assist', 'Helps the car keep to the pit lane and stop on its marks.'),
       /* offered only once the game can actually wind back */
       ...(typeof P1.app?.rewind === 'function'
-        ? [pToggle('assists.rewind', 'Rewind', `Lets you wind back a few seconds (${label('rewind', 'drive') || 'R'}) in casual races.`)]
+        ? [pToggle('assists.rewind', 'Rewind', `Lets you rewind a few seconds (${label('rewind', 'drive') || 'R'}) in casual races.`)]
         : []),
     ],
     camera: () => [
@@ -29521,16 +29843,16 @@ void main() {
       pRange('seatFore', 'Seat position', -0.18, 0.2, 0.02, metres, 'Moves your eye point forward or back in the cockpit.', { get: () => clamp(+getPath('seatFore') || 0, -0.18, 0.2) }),
       pRange('horizonLock', 'Horizon steadying', 0, 1, 0.1, percent, 'Higher keeps the horizon level while the car rolls and pitches.'),
       pRange('lookSpeed', 'Look speed', 0.4, 2.4, 0.2, v => v.toFixed(1) + '×', 'How quickly the view turns when you look around.'),
-      pToggle('haloVisible', 'Cockpit halo', 'Hide the centre pillar of the halo for a clearer view. The car itself does not change.', { on: 'Shown', off: 'Hidden' }),
+      pToggle('haloVisible', 'Cockpit halo', 'Hide the center pillar of the halo for a clearer view. The car itself does not change.', { on: 'Shown', off: 'Hidden' }),
     ],
     display: () => [
       pChoice('hud', 'HUD layout', [{ value: 'minimal', label: 'Minimal' }, { value: 'standard', label: 'Standard' }, { value: 'engineer', label: 'Engineer' }],
-        'Minimal keeps only position, times, flags, penalties and warnings. Engineer adds tyre temperatures, brake bias and fuel detail.'),
+        'Minimal keeps only position, times, flags, penalties and warnings. Engineer adds tire temperatures, brake bias and fuel detail.'),
       pRange('hudScale', 'HUD size', 0.6, 1.6, 0.1, percent, 'Size of the driving displays.'),
       pChoice('pitSide', 'Pit panel side', [{ value: 'right', label: 'Right' }, { value: 'left', label: 'Left' }], 'Where the pit stop panel opens while driving.'),
       UI.range({ key: 'uiScale', label: 'Menu size', min: 0.85, max: 1.3, step: 0.05, format: percent, help: 'Size of menu text and buttons.', get: () => +settings().uiScale || 1, set: v => apply({ uiScale: v }) }),
       pToggle('captions', 'Captions', 'Short text for race sounds and messages.'),
-      pToggle('colorAssist', 'Colour assist', 'Uses a palette for sector and status colours that stays distinct with colour vision deficiency. Shapes are always shown too.'),
+      pToggle('colorAssist', 'Color assist', 'Uses a palette for sector and status colors that stays distinct with color vision deficiency. Shapes are always shown too.'),
       pToggle('highContrastBoards', 'High-contrast brake boards', 'Brighter distance boards before braking zones.'),
       pToggle('reducedMotion', 'Reduced motion', 'Steadier cameras, gentle replay cuts and no interface movement.'),
       pToggle('reducedFlash', 'Reduced flashing', 'Stops the shift lights and warnings from flashing.'),
@@ -29539,7 +29861,7 @@ void main() {
     graphics: () => [
       pChoice('graphics.preset', 'Quality', [{ value: 'low', label: 'Low' }, { value: 'balanced', label: 'Balanced' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }],
         'Shadows, reflections, mirrors, scenery and precipitation detail.'),
-      UI.toggle({ key: 'graphics.particles', label: 'Weather particles', help: 'Falling rain and snow, and spray from the tyres.',
+      UI.toggle({ key: 'graphics.particles', label: 'Weather particles', help: 'Falling rain and snow, and spray from the tires.',
         get: () => settings().graphics?.particles !== false, set: v => apply({ graphics: { particles: v } }) }),
       pToggle('graphics.autoScale', 'Automatic resolution', 'Lowers the render resolution when needed to hold the frame-rate target.'),
       pChoice('graphics.targetFps', 'Frame-rate target', [30, 60, 90, 120].map(v => ({ value: v, label: v + ' fps' })), 'The frame rate automatic resolution aims for.'),
@@ -29744,10 +30066,10 @@ void main() {
     function fill() {
       list = [
         group('Steering'),
-        range('deadzone', 'Stick dead zone', 0.01, pct, 'Stick movement ignored around the centre. Raise it if the car wanders with your hands off.'),
+        range('deadzone', 'Stick dead zone', 0.01, pct, 'Stick movement ignored around the center. Raise it if the car wanders with your hands off.'),
         range('steerSat', 'Full lock at', 0.01, pct, 'Stick travel that already gives full steering lock.'),
         UI.choice({ key: 'curve', label: 'Response curve', options: [{ value: 'linear', label: 'Linear' }, { value: 'progressive', label: 'Progressive' }, { value: 'custom', label: 'Custom' }], get: () => val('curve'), set: v => { set('curve', v); for (const r of list) r.refresh?.(); } }),
-        range('customMix', 'Custom curve amount', 0.05, pct, '0% is linear; 100% is very gentle around the centre.', { disabled: () => val('curve') !== 'custom' }),
+        range('customMix', 'Custom curve amount', 0.05, pct, '0% is linear; 100% is very gentle around the center.', { disabled: () => val('curve') !== 'custom' }),
         range('rate', 'Steering speed', 0.5, v => v.toFixed(1), 'How fast the wheel can turn toward your input.'),
         range('returnRate', 'Return speed', 0.5, v => v.toFixed(1), 'How fast the wheel comes back when you let go.'),
         range('speedSens', 'Calm at high speed', 0.05, pct, 'Slows the steering as speed rises so a flick cannot jerk the car.'),
@@ -29761,8 +30083,8 @@ void main() {
         group('Vibration'),
         flag('haptics', 'Vibration', 'Uses your controller’s rumble when it has one.', { disabled: noHaptics }),
         range('hapticStrength', 'Vibration strength', 0.1, pct, '', { disabled: () => noHaptics() || !val('haptics') }),
-        flag('curb', 'Kerbs', 'Pulses over kerbs and gravel.', { disabled: () => noHaptics() || !val('haptics') }),
-        flag('slip', 'Grip loss', 'A texture when tyres slide or lock.', { disabled: () => noHaptics() || !val('haptics') }),
+        flag('curb', 'Curbs', 'Pulses over curbs and gravel.', { disabled: () => noHaptics() || !val('haptics') }),
+        flag('slip', 'Grip loss', 'A texture when tires slide or lock.', { disabled: () => noHaptics() || !val('haptics') }),
         flag('shift', 'Gear shifts', 'A tap on each shift.', { disabled: () => noHaptics() || !val('haptics') }),
         flag('collision', 'Impacts', 'A short thud on contact.', { disabled: () => noHaptics() || !val('haptics') }),
         UI.row({ key: 'test', label: 'Test vibration', get: () => (noHaptics() ? 'Not available' : 'Press to feel it'), onAccept: () => I.haptic('collision', 0.8), disabled: () => noHaptics() || !val('haptics') }),
@@ -30049,8 +30371,8 @@ void main() {
         'A tie goes to more wins, then more seconds and so on, then the better result most recently. Only classified cars score.',
         'In mixed classes each class has its own result.',
       ]],
-      ['Tyres and pit stops', [
-        'A dry Grand Prix of 10 laps or more needs two different slick compounds. Running on wet-weather tyres in the wet removes the need.',
+      ['Tires and pit stops', [
+        'A dry Grand Prix of 10 laps or more needs two different slick compounds. Running on wet-weather tires in the wet removes the need.',
         'Failing a required stop or compound change means disqualification.',
         'Respect the pit lane speed limit posted for the circuit.',
       ]],
@@ -30061,7 +30383,7 @@ void main() {
         `Passing under yellow or safety car: give the place back within ${R.returnWindow ?? 10} seconds or take ${sec(R.passSeconds)}.`,
         `Too fast under the virtual safety car: ${sec(R.vscSeconds)}.`,
         `Ignoring blue flags for ${R.blueGrace ?? 8} seconds: ${sec(R.blueSeconds)}.`,
-        `Causing a collision: ${sec(R.contactSeconds)}, more if the other car retires. Being pushed off is never penalised.`,
+        `Causing a collision: ${sec(R.contactSeconds)}, more if the other car retires. Being pushed off is never penalized.`,
       ]],
       ['Stopped races', [
         'A red flag before half distance is no contest. After half distance the order of the last completed lap counts.',
@@ -30509,7 +30831,7 @@ void main() {
         if (stops.length) detail.append(h('h2', 'Pit history'), h('div.notes', stops.map((v, i) => {
           const compound = D.TYRE_COMPOUNDS[v.compound || v.plan?.compound]?.name;
           const lane = v.time ?? (Number.isFinite(v.exit) ? v.exit - v.entry : null);
-          return h('div', h('i', `Stop ${i + 1}`), h('span', [v.lap !== undefined ? `lap ${v.lap}` : null, compound ? `${compound.toLowerCase()} tyres` : null,
+          return h('div', h('i', `Stop ${i + 1}`), h('span', [v.lap !== undefined ? `lap ${v.lap}` : null, compound ? `${compound.toLowerCase()} tires` : null,
             v.boxTime > 0 ? `${v.boxTime.toFixed(1)} s in the box` : null, lane > 0 ? `${lane.toFixed(1)} s pit lane` : null].filter(Boolean).join(', ')));
         })));
         const times = extra?.lapTimes || [];
@@ -30599,7 +30921,7 @@ void main() {
       const circuit = m.cfg.circuit;
       const laps = (P1.hud?.sessionLaps?.(m.res.eventId) || []).filter(l => l.trace?.circuit === circuit);
       const practise = P1.session?.quickRace && P1.app?.startEvent
-        ? UI.button('Practise this circuit', practiseHere, { cls: 'primary', key: 'practise' }) : null;
+        ? UI.button('Practice this circuit', practiseHere, { cls: 'primary', key: 'practise' }) : null;
       const note = h('p.dim.small', 'Same car, setup and conditions, on your own. It counts for no championship.');
       if (laps.length < 2) {
         content.append(h('div.col.main', h('div.panel.grow', h('h2', 'Find time on track'),
@@ -30782,10 +31104,10 @@ void main() {
     { id: 'career', name: 'Career', screen: 'career', short: 'Twenty rounds, five classes', about: 'Start in the Touring Cup and work up to Grand Prix, with contracts, a rival and car development.', keeps: 'Results, standings, contract, funds, rival and weekend progress are saved in your driver profile. You can stop between any two sessions.' },
     { id: 'weekend', name: 'Race Weekend', screen: 'weekendsetup', short: 'One event, with practice and qualifying', about: 'Practice, qualifying, an optional sprint and the race on one circuit, in conditions you choose.', keeps: 'Completed sessions and your grid place are saved until you start another weekend.' },
     { id: 'championship', name: 'Championship', screen: 'champsetup', short: 'Your own series', about: 'One class, the circuits and weekend length you pick, with driver and team points.', keeps: 'Saved in your driver profile, separately from your career.' },
-    { id: 'timetrial', name: 'Time Trial', screen: 'timetrial', short: 'You against the clock', about: 'Alone on track with fresh tyres and a light fuel load every lap.', keeps: 'Your best lap for each circuit, car and surface is saved.' },
+    { id: 'timetrial', name: 'Time Trial', screen: 'timetrial', short: 'You against the clock', about: 'Alone on track with fresh tires and a light fuel load every lap.', keeps: 'Your best lap for each circuit, car and surface is saved.' },
     { id: 'custom', name: 'Custom Race', screen: 'racesetup', short: 'Any car, circuit and weather', about: 'One race over the distance you choose, against up to 19 drivers.', keeps: 'Your choices are remembered. The result is not recorded.' },
     { id: 'watch', name: 'Watch Race', screen: 'watchsetup', short: 'Sit back and follow the field', about: 'The computer drives every car. Follow the leader, a driver or a team.', keeps: 'Nothing is recorded except highlights you choose to save.' },
-    { id: 'school', name: 'Driving School', screen: 'school', short: 'Nine short driving tests', about: 'Braking, apexes, corner exits, starts, rain, tyre warming, passing, pit stops and energy use.', keeps: 'Your best result and medal for each test are saved.' },
+    { id: 'school', name: 'Driving School', screen: 'school', short: 'Nine short driving tests', about: 'Braking, apexes, corner exits, starts, rain, tire warming, passing, pit stops and energy use.', keeps: 'Your best result and medal for each test are saved.' },
   ];
   function modeSummary(id, p) {
     const progress = c => {
@@ -30910,7 +31232,7 @@ void main() {
         specList([['Seasons', num(x.seasons)], ['Starts', num(s.starts)], ['Wins', num(s.wins)], ['Podiums', num(s.podiums)], ['Poles', num(s.poles)],
           ['Fastest laps', num(s.fastestLaps)], ['Best finish', s.bestFinish ? 'P' + num(s.bestFinish) : '—'], ['Campaign', x.campaignComplete ? 'Completed' : 'Unfinished']]),
         noteList([['Class titles', titles.join('; ') || 'None'], ['Team titles', teamTitles.join('; ') || 'None'],
-          ['Teams', list(x.teamHistory).map(a => a.name || a.teamId).join(', ')], ['Favourite circuits', venues.join('; ') || 'None yet']]),
+          ['Teams', list(x.teamHistory).map(a => a.name || a.teamId).join(', ')], ['Favorite circuits', venues.join('; ') || 'None yet']]),
         trophies.length ? h('div.trophies', trophies.slice(-24).reverse().map((a, i) => h('div.trophy', { 'data-f': '', tabindex: '-1', 'data-key': 'pt:' + i },
           h('b', String(a.name || '')), h('span', `Season ${num(a.season)}`)))) : h('p.dim', 'No trophies.')),
       h('div.actions', UI.button('Close', () => dlg.close(false), { key: 'close', autofocus: true }))));
@@ -30923,7 +31245,7 @@ void main() {
     ['#e0218a', 'Magenta'], ['#9aa3ad', 'Silver'], ['#c9b27a', 'Sand']];
   const paintOptions = cur => {
     const list = PAINTS.map(([value, text]) => ({ value, label: text, swatch: value }));
-    if (cur && !list.some(o => o.value === cur)) list.unshift({ value: cur, label: 'Current colour', swatch: cur });
+    if (cur && !list.some(o => o.value === cur)) list.unshift({ value: cur, label: 'Current color', swatch: cur });
     return list;
   };
   const helmetPatterns = () => (P1.cars?.HELMET_PATTERNS || [{ id: 'ring', name: 'Ring' }]).map(x => ({ value: x.id, label: x.name }));
@@ -31053,7 +31375,7 @@ void main() {
         return [
           UI.row({ key: 'name', label: 'Driver name', get: () => d.name, onAccept: async () => { const v = await editName('Driver name', d.name); if (v) { d.name = Cr().cleanName(v); fm.changed(); UI.refocus('name'); } } }),
           slide(fm, 'number', 'Race number', 1, 99, 1, () => d.number, v => { d.number = v; }),
-          pick(fm, 'shell', 'Helmet colour', () => paintOptions(d.helmet.shell), () => d.helmet.shell, v => { d.helmet.shell = v; }),
+          pick(fm, 'shell', 'Helmet color', () => paintOptions(d.helmet.shell), () => d.helmet.shell, v => { d.helmet.shell = v; }),
           pick(fm, 'pattern', 'Helmet pattern', helmetPatterns(), () => d.helmet.pattern, v => { d.helmet.pattern = v; }),
           pick(fm, 'format', 'Weekend length', FORMAT_OPTIONS, () => d.format, v => { d.format = v; }),
           pick(fm, 'difficulty', 'Difficulty', DIFFICULTY_OPTIONS, () => d.difficulty, v => { d.difficulty = v; }),
@@ -31481,8 +31803,8 @@ void main() {
         part('Drivers', D.DRIVERS.map(x => x.name).join(' · ')),
         part('Circuits', circuits().map(x => circuitName(x.id)).join(' · ')),
         part('Cars', D.CLASS_ORDER.flatMap(id => D.vehicleList(id)).map(x => x.name).join(' · ')),
-        part('Fiction', 'All teams, drivers, sponsors, circuits and cars are invented. No official series, licence or product is represented.'),
-        part('3D rendering', 'three.js, MIT licence, © three.js authors.'),
+        part('Fiction', 'All teams, drivers, sponsors, circuits and cars are invented. No official series, license or product is represented.'),
+        part('3D rendering', 'three.js, MIT license, © three.js authors.'),
         h('p.thanks', 'Thank you for racing.')))),
       footer(done, spacer(), UI.prompts([['accept', 'Continue'], ['back', 'Back']])));
     return { el, onBack: () => { UI.pop(); if (!UI.current) goHome(); } };
@@ -31692,7 +32014,7 @@ void main() {
           mapOf(st.circuit, { sectors: true }),
           specList([['Your best lap', pb ? F.time(pb.time) : 'None yet'], ['Sectors', pb?.sectors ? pb.sectors.map(x => x.toFixed(2)).join('  ') : null],
             ['Estimated dry lap', lap ? 'about ' + lapText(lap) : '—']].filter(x => x[1])),
-          h('p.dim.small', 'You start at speed. Every lap begins with the same fuel load and fresh tyres. A lap that leaves the track does not count.'),
+          h('p.dim.small', 'You start at speed. Every lap begins with the same fuel load and fresh tires. A lap that leaves the track does not count.'),
           h('p.dim.small', 'The split display shows the gap to your best lap at the end of each sector.'));
       },
       footer: () => [UI.button('Start', start, { cls: 'primary', key: 'start' })],
@@ -31977,18 +32299,18 @@ void main() {
   }
 
   const SETUP_HINTS = {
-    tyrePressureF: 'Lower gives more grip but heats and wears the front tyres sooner.',
-    tyrePressureR: 'Lower gives more drive but heats and wears the rear tyres sooner.',
+    tyrePressureF: 'Lower gives more grip but heats and wears the front tires sooner.',
+    tyrePressureR: 'Lower gives more drive but heats and wears the rear tires sooner.',
     brakeBias: 'Forward locks the front wheels first. Rearward can spin the car under braking.',
     finalDrive: 'A higher number accelerates harder. A lower number reaches a higher top speed.',
     frontWing: 'More turns in harder and costs a little speed on the straights.',
     rearWing: 'More holds the back in fast turns. Less is quicker on the straights.',
     diff: 'More lock drives out harder but resists turning.',
-    springF: 'Stiffer reacts faster. Softer rides the kerbs better.',
+    springF: 'Stiffer reacts faster. Softer rides the curbs better.',
     springR: 'Stiffer reacts faster. Softer gives more traction over bumps.',
     arbF: 'Stiffer makes the car push wide in turns.',
     arbR: 'Stiffer makes the back step out sooner.',
-    rideHeight: 'Lower gives more downforce but touches down over bumps and kerbs.',
+    rideHeight: 'Lower gives more downforce but touches down over bumps and curbs.',
   };
   const PRESETS = [{ value: 'baseline', label: 'Standard' }, { value: 'highDownforce', label: 'High downforce' }, { value: 'lowDrag', label: 'Low drag' }, { value: 'wet', label: 'Wet road' }];
   const cssColor = list => list.map(x => ({ value: x.id, label: x.name }));
@@ -32093,7 +32415,7 @@ void main() {
     const stage = h('div.bay-stage');
     const tools = h('div.bay-tools', { role: 'toolbar', 'aria-label': 'View' });
     const side = h('div.hdr-side');
-    const tabs = UI.tabs({ tabs: [{ id: 'car', label: 'Car' }, { id: 'paint', label: 'Paint' }, { id: 'kit', label: 'Driver kit' }, { id: 'setup', label: 'Setup' }], active: tab, label: 'Garage', onChange: id => { tab = id; view.anchor = null; view.dist = null; build(); } });
+    const tabs = UI.tabs({ tabs: [{ id: 'car', label: 'Car' }, { id: 'paint', label: 'Paint' }, { id: 'kit', label: 'Driver gear' }, { id: 'setup', label: 'Setup' }], active: tab, label: 'Garage', onChange: id => { tab = id; view.anchor = null; view.dist = null; build(); } });
 
     function refreshLook() {
       showCar(st.vehicleId, livery(comparing ? stored : draft));
@@ -32110,26 +32432,26 @@ void main() {
         row('class', 'Class', classOptions(), () => st.classId, v => { if (v !== st.classId) setCar(D.vehicleList(v)[0].id); }),
         row('car', 'Car', () => carOptions(st.classId), () => st.vehicleId, setCar),
         row('compare', 'Compare with', () => D.vehicleList(st.classId).filter(v => v.id !== st.vehicleId).map(v => ({ value: v.id, label: v.name, sub: CHARACTER[v.character] })), () => compareId, v => { compareId = v; compare(); }),
-        row('team', 'Team colours', designOptions, designOf, v => { if (v) { teamId = v; edit(d => { d.paint = teamDesign(v, d.kit.number); }); } }),
+        row('team', 'Team colors', designOptions, designOf, v => { if (v) { teamId = v; edit(d => { d.paint = teamDesign(v, d.kit.number); }); } }),
         group('This class'),
-        h('div.notes', [['Cockpit', c.closed ? 'Closed' : 'Open wheel'], ['Drive', c.drive], ['Hybrid boost', c.ers ? 'Yes' : 'No'], ['Rear wing flap', c.drs ? 'Opens on marked straights' : 'No'], ['Refuelling', c.refuel ? 'Allowed' : 'Not in races'], ['Teaches', c.lesson]]
+        h('div.notes', [['Cockpit', c.closed ? 'Closed' : 'Open wheel'], ['Drive', c.drive], ['Hybrid boost', c.ers ? 'Yes' : 'No'], ['Rear wing flap', c.drs ? 'Opens on marked straights' : 'No'], ['Refueling', c.refuel ? 'Allowed' : 'Not in races'], ['Teaches', c.lesson]]
           .filter(x => x[1]).map(([k, v]) => h('div', h('i', k), h('span', v)))),
       ];
     }
     function paintRows() {
       return [
         paintRow('pattern', 'Pattern', 'pattern', cssColor(P1.cars.PATTERNS)),
-        paintRow('base', 'Main colour', 'base'), paintRow('stripe', 'Second colour', 'stripe'), paintRow('accent', 'Accent colour', 'accent'),
+        paintRow('base', 'Main color', 'base'), paintRow('stripe', 'Second color', 'stripe'), paintRow('accent', 'Accent color', 'accent'),
         paintRow('decal', 'Decals', 'decal', cssColor(P1.cars.DECALS)),
         paintRow('finish', 'Paint finish', 'finish', cssColor(P1.cars.FINISHES)),
-        paintRow('wheel', 'Wheel colour', 'wheel'),
+        paintRow('wheel', 'Wheel color', 'wheel'),
         row('wheelFinish', 'Wheel finish', [{ value: '', label: 'Standard' }, ...cssColor(P1.cars.FINISHES)], () => draft.paint.wheelFinish || '', v => edit(d => { if (v) d.paint.wheelFinish = v; else delete d.paint.wheelFinish; })),
         h('p.dim.small', 'Race numbers and series panels stay where the rules put them.'),
       ];
     }
     function kitRows() {
       return [
-        kitRow('shell', 'Helmet colour', 'shell'), kitRow('hpattern', 'Helmet pattern', 'pattern', helmetPatterns()), kitRow('visor', 'Visor', 'visor', visors()),
+        kitRow('shell', 'Helmet color', 'shell'), kitRow('hpattern', 'Helmet pattern', 'pattern', helmetPatterns()), kitRow('visor', 'Visor', 'visor', visors()),
         kitRow('haccent', 'Helmet accent', 'accent'), kitRow('suit', 'Suit', 'suit'), kitRow('gloves', 'Gloves', 'gloves'),
         UI.range({ key: 'number', label: 'Driver number', min: 1, max: 99, step: 1, meter: false, get: () => draft.kit.number, set: v => edit(d => { d.kit.number = v; }) }),
         h('p.dim.small', 'Your helmet and suit are used in every event. In a career your number is the one you signed up with.'),
@@ -32191,7 +32513,7 @@ void main() {
           UI.button('Redo', () => step(future, history), { key: 'redo', disabled: !future.length }),
           UI.button(comparing ? 'Show my changes' : 'Show saved', () => { comparing = !comparing; refreshLook(); UI.refocus('compare-look'); }, { key: 'compare-look', disabled: !dirty() }),
           UI.button('Discard', () => edit(d => { Object.assign(d, copy(stored)); }), { key: 'discard', disabled: !dirty() }),
-          tab === 'paint' ? UI.button('Team colours', () => edit(d => { d.paint = take(teamPaint(d.kit.number), PAINT_KEYS); }), { key: 'team-paint' }) : null);
+          tab === 'paint' ? UI.button('Team colors', () => edit(d => { d.paint = take(teamPaint(d.kit.number), PAINT_KEYS); }), { key: 'team-paint' }) : null);
       } else if (tab === 'car' && dirty()) {
         add(actions,
           UI.button('Save design', () => { saveLook(); UI.refocus('team'); }, { cls: 'primary', key: 'save' }),
@@ -32524,8 +32846,8 @@ void main() {
   });
 
   /* ═════════════════════════ Highlight gallery ═══════════════════════ */
-  const CLIP_KINDS = { finish: 'Finish', overtake: 'Overtake', lastlap: 'Last lap', defence: 'Defence', spin: 'Spin', pit: 'Pit stop', tyre: 'Tyre', fastlap: 'Fast lap',
-    bestlap: 'Best lap', sector: 'Fast sector', start: 'Start', incident: 'Incident', lastrun: 'Last run', maneuver: 'Manoeuvre' };
+  const CLIP_KINDS = { finish: 'Finish', overtake: 'Overtake', lastlap: 'Last lap', defence: 'Defense', spin: 'Spin', pit: 'Pit stop', tyre: 'Tire', fastlap: 'Fast lap',
+    bestlap: 'Best lap', sector: 'Fast sector', start: 'Start', incident: 'Incident', lastrun: 'Last run', maneuver: 'Maneuver' };
   /* a small map picture kept with each clip */
   function thumbFor(circuit) {
     try {
