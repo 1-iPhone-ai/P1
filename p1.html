@@ -41,6 +41,9 @@
 -->
 <!--
   PROGRESS NOTES (keep current; newest first)
+  · 2026-12-24 v0.4.2  Pit-wall timing stands moved up onto the wall (they reached into the pit
+                       lane). Open sea rails no longer hidden behind a wall. Lap timer stops
+                       under red flags; rear wing labelled WING; winter setup preset.
   · 2026-12-24 v0.4.1  Gaps found against the brief closed in graphics and post effects, HUD,
                        input, audio hooks, cars, venues (ceremonies, winter setup data), career
                        and saves (ghost data). Several need menu rows or the app loop to appear.
@@ -72,6 +75,7 @@
   · 2026-12-24 v0.1.0  Skeleton, vendor library, core utilities and series data.
 
   VERSION HISTORY
+  · 0.4.2  Pit lane clear of scenery; small HUD and setup fixes.
   · 0.4.1  Checklist gap fixes across the built modules.
   · 0.4.0  Race simulation and automatic finish replay (headless).
   · 0.3.2  Camera sightlines and wording.
@@ -897,7 +901,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function (g) {
   'use strict';
   const P1 = g.P1 = g.P1 || {};
-  P1.VERSION = '0.4.1';
+  P1.VERSION = '0.4.2';
   P1.REVISION_DATE = '2026-12-24';
 
   /* ── Event bus ── */
@@ -4446,6 +4450,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   Ph.defaultSetup = function (vehicleId, preset = 'baseline') {
+    if (preset === 'winter' && P1.data.winterSetup) {
+      const winter = P1.data.winterSetup(vehicleId);
+      if (winter) return winter;
+    }
     const out = {};
     const defs = Ph.setupDefs(vehicleId);
     const by = {};
@@ -20289,6 +20297,9 @@ void main() {
         let kind = 'concrete';
         if (!T.street && !pitSide && !watched && type !== 3) kind = 'armco';
         if (atGarage) kind = 'none';
+        /* an open sea rail stands on the barrier line: a wall there would hide the water */
+        if (kind !== 'none' && T.features.some(f => f.type === 'seaRail'
+          && (f.side === 'both' || (f.side === 'left' ? -1 : 1) === side) && inRange(T, r.s % T.length, f.s0, f.s1))) kind = 'none';
         push(x, y, z, r.s, kind, kind === 'concrete' && (theme.fence || watched));
       }
       flush();
@@ -20518,13 +20529,15 @@ void main() {
         const wallSpan = T.sForward(pit.wallS0, s) <= span;
         if (!wallSpan) return;
         const f = T.frame(s, {});
-        const P = T.toWorld(s, pit.wallD + side * 0.55, {});
-        for (const dz of [-1.1, 1.1]) box(stands, P.x + Math.sin(f.h) * dz, P.y + 1.15, P.z + Math.cos(f.h) * dz, f.h, 0.08, 2.3, 0.08, color('#8a9096'));
-        box(stands, P.x, P.y + 2.36, P.z, f.h, 1.15, 0.1, 2.6, main);
-        box(stands, P.x, P.y + 1.55, P.z, f.h, 0.1, 0.55, 1.9, color('#141619'));
+        /* posts and canopy stand on the wall itself: nothing hangs into the lane at car height */
+        const P = T.toWorld(s, pit.wallD + side * 0.08, {});
+        for (const dz of [-1.1, 1.1]) box(stands, P.x + Math.sin(f.h) * dz, P.y + 1.45, P.z + Math.cos(f.h) * dz, f.h, 0.08, 2.9, 0.08, color('#8a9096'));
+        box(stands, P.x, P.y + 2.96, P.z, f.h, 0.9, 0.1, 2.6, main);
+        const Q = T.toWorld(s, pit.wallD - side * 0.14, {});
+        box(stands, Q.x, Q.y + 1.9, Q.z, f.h, 0.1, 0.5, 1.9, color('#141619'));
         const ax = Math.sin(f.h), az = Math.cos(f.h);
-        wallSeg(ev, P.x - ax * 0.95, P.z - az * 0.95, P.x + ax * 0.95, P.z + az * 0.95, P.y + 1.27, P.y + 1.83);    // screens
-        ev.occluders.push(occluder(P.x, P.z, f.h, 2.6, 1.15, P.y + 2.31, P.y + 2.41));                              // roof
+        wallSeg(ev, Q.x - ax * 0.95, Q.z - az * 0.95, Q.x + ax * 0.95, Q.z + az * 0.95, Q.y + 1.65, Q.y + 2.15);    // screens
+        ev.occluders.push(occluder(P.x, P.z, f.h, 2.6, 0.9, P.y + 2.91, P.y + 3.01));                               // roof
       });
       add(ev, stands.build(), lambert(ev, { vertexColors: true }), { cast: true });
 
@@ -30109,23 +30122,25 @@ varying vec3 vScGlow;
       const fr = T.frame(b.s, {});
       const face = fr.h + side * Math.PI / 2;
       const at = (a, l) => T.toWorld(mod(b.s + a, L), pit.wallD + side * l, {});
+      /* the perch stands on top of the wall, so nothing is left in the lane */
+      const DECK = 1.06;
       const members = [];
       const person = (role, a, l, o) => {
         const P = at(a, l);
         const stand = o.stand === undefined ? 1 : o.stand;
-        const y = P.y + (stand < 0.5 ? 0.24 : 0);
-        const idx = W.staff.add(Object.assign({ x: P.x, y, z: P.z, h: face, shirt: col.base, pants: col.accent, hat: col.stripe }, o));
-        members.push({ idx, role, x: P.x, y: P.y, z: P.z, h: face, stand, seed: W.rng.next() * TAU });
+        const y = P.y + DECK + (stand < 0.5 ? 0.24 : 0);
+        const idx = W.staff.add(Object.assign({ x: P.x, y, z: P.z, h: face, shirt: col.base, pants: col.accent, hat: col.stripe, shadow: 0.36 }, o));
+        members.push({ idx, role, x: P.x, y: P.y + DECK, z: P.z, h: face, stand, seed: W.rng.next() * TAU });
       };
       for (const a of [-0.55, 0.55]) {
-        const P = at(a, 1.02), kit = W.B.kit(P.x, P.z);
-        const F = new Frame(P.x, P.y, P.z, face);
+        const P = at(a, 0.1), kit = W.B.kit(P.x, P.z);
+        const F = new Frame(P.x, P.y + DECK, P.z, face);
         box(kit.solid, F, 0, 0.62, 0, 0.36, 0.07, 0.36, C('#2a2e34'));
         for (const u of [-0.13, 0.13]) for (const f of [-0.13, 0.13]) box(kit.solid, F, u, 0.3, f, 0.04, 0.6, 0.04, C('#6a7077'));
-        person('engineer', a, 1.02, { stand: 0, hat: a < 0 ? '#1b1d21' : col.stripe });
+        person('engineer', a, 0.1, { stand: 0, hat: a < 0 ? '#1b1d21' : col.stripe });
       }
-      person('strategist', -1.6, 1.3, { hat: '#1b1d21', h: face + side * 0.35 });
-      person('board', 1.65, 0.62, {});
+      person('strategist', -1.6, 0.1, { hat: '#1b1d21', h: face + side * 0.35 });
+      person('board', 1.65, 0.02, {});
       W.wall.push({ teamId: team.id, box: b, s: b.s, members, cheer: 0, clap: 0, alert: 0, watch: 0, busy: false });
     });
     /* the player's own board, held out over the wall toward the track */
@@ -30263,8 +30278,8 @@ varying vec3 vScGlow;
     B.out = clamp01(B.out + (show ? dt * 2.5 : -dt * 2.5));
     B.group.visible = B.out > 0.01 && !!B.text;
     if (B.group.visible) {
-      const P = T.toWorld(B.g.s, T.pit.wallD - T.pit.sideSign * (0.15 + 0.75 * B.out), {});
-      B.group.position.set(P.x, P.y + 1.05 + 0.3 * B.out, P.z);
+      const P = T.toWorld(B.g.s, T.pit.wallD - T.pit.sideSign * (0.45 + 0.45 * B.out), {});
+      B.group.position.set(P.x, P.y + 2.0 + 0.2 * B.out, P.z);
       const holder = B.g.members.find(m => m.role === 'board');
       if (holder && B.out > 0.5 && !B.g.busy) {
         W.staff.list[holder.idx].stand = 1;
@@ -32431,7 +32446,7 @@ void main() {
     disc.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ map: canvasTexture(cv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const blobs = new THREE.InstancedMesh(disc, mat, list.length);
-    list.forEach((p, i) => blobs.setMatrixAt(i, matrixAt(p.x, p.y + 0.035, p.z, 0)));
+    list.forEach((p, i) => blobs.setMatrixAt(i, matrixAt(p.x, p.y + 0.035, p.z, 0, p.shadow || 1, 1, p.shadow || 1)));
     blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     blobs.frustumCulled = false;
     blobs.renderOrder = 2;
@@ -33156,7 +33171,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (!sm) return;
       const p = W.staff.list[i];
       sm.mesh.setMatrixAt(i, matrixAt(x, y, z, h, p.scale, p.scale, p.scale));
-      sm.blobs.setMatrixAt(i, matrixAt(x, y + 0.035, z, 0));
+      sm.blobs.setMatrixAt(i, matrixAt(x, y + 0.035, z, 0, p.shadow || 1, 1, p.shadow || 1));
       sm.mesh.geometry.attributes.aPose.setXYZW(i, p.stand, crouch, armUp, armFwd);
       p.x = x; p.y = y; p.z = z; p.h = h;
       sm.dirty = true;
@@ -37194,7 +37209,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     ui.rpm = h('i');
     ui.brk = h('i'); ui.thr = h('i');
     const tag = name => h('span.h-tag.off', name);
-    ui.tags = { drs: tag('DRS'), ot: tag('OVERTAKE'), lim: tag('PIT LIMITER'), abs: tag('ABS'), tc: tag('TC') };
+    ui.tags = { drs: tag('WING'), ot: tag('OVERTAKE'), lim: tag('PIT LIMITER'), abs: tag('ABS'), tc: tag('TC') };
     /* the pit panel takes the place of the car status cards while it is open */
     ui.pitTitle = h('span'); ui.pitState = h('span');
     ui.pitRows = h('div');
@@ -37658,8 +37673,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     }
     let current = null;
     if (racing && !finished && rt > 0) {
-      const start = entry.lapStart;
-      current = Number.isFinite(start) ? sim.time - start : rt;
+      /* the race clock stops under a red flag, so the lap timer follows it */
+      current = Number.isFinite(sim.clock) && Number.isFinite(entry.lapClock) ? sim.clock - entry.lapClock
+        : Number.isFinite(entry.lapStart) ? sim.time - entry.lapStart : rt;
       if (!(current >= 0)) current = rt;
     }
     if (finished) current = entry.lastLap ?? null;
@@ -38167,7 +38183,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       for (const k of ['ready', 'on', 'warm', 'hot']) cls(node, k, state === k);
     };
     set(ui.tags.drs, !!c.drs, car.drsOpen ? 'on' : car.drsAvailable ? 'ready' : '');
-    text(ui.tags.drs, car.drsOpen ? 'DRS OPEN' : car.drsAvailable ? `DRS ${label('drs', 'drive')}` : 'DRS');
+    text(ui.tags.drs, car.drsOpen ? 'WING OPEN' : car.drsAvailable ? `WING ${label('drs', 'drive')}` : 'WING');
     set(ui.tags.ot, !!c.ers, car.overtakeOn ? 'hot' : (car.energy ?? 0) > 2e5 ? 'ready' : '');
     set(ui.tags.lim, !!car.pitLimiter, 'warm');
     set(ui.tags.abs, !!car.absActive, 'warm');
