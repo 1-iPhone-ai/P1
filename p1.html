@@ -41,6 +41,18 @@
 -->
 <!--
   PROGRESS NOTES (keep current; newest first)
+  · 2026-12-25 v0.7.0  Acceptance testing done and its faults fixed: the finish replay no longer
+                       freezes at the line for the last finisher, a double press of Skip cannot
+                       discard the result, a reload during the finish keeps a weekend result and
+                       says so, a lapped finisher gets no false crossing or penalty, a controller
+                       lost under a Pause screen gets the reconnect steps, the wrong-way warning
+                       no longer repeats, and a following rival no longer loses the exit before
+                       Turn 1 (passes there are still rare). Added: Time Trial sector
+                       practice, setup help text, instant restart in School and Time Trial, a
+                       cockpit dashboard layout. Career, championship, weekend and school checks
+                       pass. Open: very long or timed races can run cars out of fuel, and wet
+                       races can see unsafe pit releases (a fix is still being checked). No
+                       human playtest.
   · 2026-12-25 v0.6.0  Menus completed: suspend and resume, time trial ghosts, season archive,
                        career debrief and rewards, changing conditions in practice, graphics and
                        display settings, photo mode for saved clips. Fixed: the license test and
@@ -89,6 +101,7 @@
   · 2026-12-24 v0.1.0  Skeleton, vendor library, core utilities and series data.
 
   VERSION HISTORY
+  · 0.7.0  Acceptance faults fixed; sector practice and setup help added.
   · 0.6.0  Menus completed; license and passing tests fixed.
   · 0.5.0  First playable build: app loop, menu gaps, race-to-replay-to-results.
   · 0.4.2  Pit lane clear of scenery; small HUD and setup fixes.
@@ -481,6 +494,7 @@ h3.big { font-size: 1.75em; font-weight: 850; font-style: italic; line-height: 1
 .setup .body .col.left { flex: 1.15 1 0; }
 .setup .body .col.right { flex: 1 1 0; }
 .setup .preview { display: flex; flex-direction: column; gap: 0.6em; }
+.setup .form-help { flex: none; margin: 0; padding: 0 0.3em; min-height: 2.8em; font-size: 0.85em; line-height: 1.4; color: var(--ink-dim); }
 .setup .car-name { display: flex; align-items: baseline; gap: 0.7em; flex-wrap: wrap; }
 .setup .car-name b { font-size: 1.5em; font-weight: 850; font-style: italic; }
 .chip {
@@ -560,7 +574,7 @@ h3.big { font-size: 1.75em; font-weight: 850; font-style: italic; line-height: 1
 .walk-label.near { background: var(--accent); color: var(--accent-ink); }
 #ui .screen.paddock > .walk-top { position: absolute; z-index: 2; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 0.8em; padding: var(--safe-y) var(--safe-x) 0; pointer-events: none; }
 #ui .screen.paddock > .walk-bottom { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5em; padding: 1.4em var(--safe-x) var(--safe-y); background: linear-gradient(transparent, rgba(8, 9, 12, 0.86) 55%); }
-.paddock .walk-top .chip { background: rgba(12, 14, 18, 0.72); }
+.paddock .walk-top .chip, .ceremony .cer-top .chip { background: rgba(12, 14, 18, 0.72); color: var(--ink); }
 .paddock .walk-prompt { font-weight: 800; font-size: 1.05em; min-height: 1.6em; }
 .paddock .walk-prompt .prompts { margin: 0; justify-content: center; font-size: 0.95em; padding: 0.3em 0.9em; border-radius: 0.4em; background: rgba(12, 14, 18, 0.82); color: var(--ink); }
 .paddock .walk-prompt .prompt, .paddock .walk-prompt .prompt span { color: var(--ink); }
@@ -825,6 +839,12 @@ table.grid .bar { display: inline-block; width: 0.26em; height: 0.95em; margin-r
 .h-damage .list b { color: var(--ink); }
 
 .h-bl { position: absolute; left: var(--safe-x); bottom: var(--safe-y); display: flex; flex-direction: column; align-items: flex-start; gap: 0.35em; }
+/* cockpit view: the wheel display is bottom centre and the mirrors sit low on each side */
+.hud.cockpit .h-bc { left: calc(var(--safe-x) + 12.6em); transform: none; width: 17em; max-width: 26vw; }
+.hud.cockpit .h-car { font-size: 0.82em; }
+.hud.cockpit .h-fuel small:not(.short):not(.eng) { display: none; }
+.hud.cockpit .h-damage.looks { display: none; }
+.hud.cockpit .h-damage svg { width: 2.8em; height: 4.4em; }
 .h-map { padding: 0.25em; }
 .h-map canvas { width: 11.4em; height: 9.4em; display: block; }
 
@@ -843,8 +863,8 @@ table.grid .bar { display: inline-block; width: 0.26em; height: 0.95em; margin-r
 .h-caption.engineer::before { content: 'Engineer  '; color: var(--accent-2); font-weight: 800; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.1em; }
 .h-msg { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--warn); background: rgba(8, 9, 12, 0.86); border-radius: 0.3em; padding: 0.2em 0.8em; font-size: 0.9em; }
 .h-side { position: absolute; top: 42%; width: 2.6em; height: 7em; margin-top: -3.5em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25em; border-radius: 0.5em; background: rgba(255, 85, 51, 0.82); color: var(--accent-ink); text-shadow: none; font-weight: 900; }
-.h-side.left { left: 32%; }
-.h-side.right { right: 32%; }
+.h-side.left { left: 20%; }
+.h-side.right { right: 20%; }
 .h-side.near { background: rgba(14, 16, 20, 0.6); color: var(--ink-dim); }
 .h-side span { font-size: 1.4em; line-height: 1; }
 .h-side small { font-size: 0.56em; letter-spacing: 0.14em; writing-mode: vertical-rl; transform: rotate(180deg); }
@@ -1011,7 +1031,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function (g) {
   'use strict';
   const P1 = g.P1 = g.P1 || {};
-  P1.VERSION = '0.6.0';
+  P1.VERSION = '0.7.0';
   P1.REVISION_DATE = '2026-12-25';
 
   /* ── Event bus ── */
@@ -7459,7 +7479,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       noContest: false, waived: false, complete: false,
     });
 
-    const crossings = [];
+    const crossings = [], crossed = [];
     const goal = { v: 0, d: 0, acc: 8, dec: 8, lat: 3, stop: null };
 
     /* ── Small helpers ──────────────────────────────────────────────── */
@@ -7564,6 +7584,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         lapStart: 0, lapClock: 0, lapTimes: [], lapLog: [], lastLap: null, bestLap: null, bestLapAt: null,
         lapValid: true, invalidReason: null, lapPit: false,
         sector: 0, sectorTimes: [null, null, null], bestSectors: [null, null, null], lastGateAt: 0,
+        section: null,
         position: 1, classPos: 1, gapAhead: null, gapBehind: null, gapLeader: null, lapsDown: 0,
         marks: new Float64Array(256), markIds: new Int32Array(256).fill(-1), markTop: -1,
         finishTime: null, finishPos: null, tCross: null, reason: null,
@@ -7606,6 +7627,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       e.markTop = floor(e.dist / 50);
       e.markIds.fill(-1);
       e.moveMark = e.dist; e.moveAt = S.clock; e.stuckT = 0; e.off = null;
+      /* sector practice: the run-up starts just before sector 2 or 3, so that first pass is timed
+         on its own (later laps time every sector as usual) */
+      const n = cfg.mode === 'timetrial' && (cfg.section === 2 || cfg.section === 3) ? cfg.section : 0;
+      e.section = n && e.isPlayer ? { i: n - 1, from: null, time: null } : null;
+      if (e.section) e.sector = e.section.i;             // the display marks the sector being practiced
     }
 
     /* Move a car by hand (recovery) without awarding or losing laps. */
@@ -7627,6 +7653,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (d > 0) {
         if (e.nextCp < nCp && frac(p0, d, T.checkpoints[e.nextCp]) >= 0) gate(e, e.nextCp);
         if (e.started && e.sector < 2) { const f = frac(p0, d, T.sectorS[e.sector]); if (f >= 0) sectorSplit(e, f); }
+        if (e.section && !e.started && e.section.time === null) practiceSector(e, p0, d);
         const f = frac(p0, d, 0);
         if (f >= 0) crossings.push({ e, f });
         if (e.status === 'running') {
@@ -7651,6 +7678,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (e.deferLine && car.gear > 0 && car.u > 1 && tp < 100) {   // drove out forwards after reversing over it
         e.deferLine = false;
         crossing(e, S.clock, S.time);
+        announceFinishes();
       }
       const m = floor(e.dist / 50);
       if (m > e.markTop && m >= 0) { e.markTop = m; e.marks[m % 256] = S.clock; e.markIds[m % 256] = m; }
@@ -7667,6 +7695,20 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       e.nextCp++;
       e.lastGateAt = S.clock;
+    }
+
+    function practiceSector(e, p0, d) {
+      const p = e.section, at = f => S.clock - DT + f * DT;
+      if (p.from === null) {
+        const f = frac(p0, d, T.sectorS[p.i - 1]);
+        if (f >= 0) { p.from = at(f); e.sector = p.i; }
+        return;
+      }
+      const f = frac(p0, d, p.i < 2 ? T.sectorS[p.i] : 0);
+      if (f < 0) return;
+      p.time = at(f) - p.from;
+      p.valid = e.lapValid;
+      ctx.emit('sector', e.eid, null, { lap: 1, sector: p.i, time: p.time, valid: e.lapValid, delta: null, personalBest: false, overallBest: false, practice: true });
     }
 
     function sectorSplit(e, f) {
@@ -7812,9 +7854,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function finalLap() {
       if (S.finalLap) return;
       S.finalLap = true;
-      ctx.emit('flag', null, null, { state: 'final', text: 'Final lap.' });
       const me = ctx.player;
-      if (me && me.status === 'running') engineer(me, 'final', 'Final lap.', 'important', 600);
+      /* the leader starts it: a player still on an earlier lap is told whose lap it is */
+      const mine = !(cfg.laps > 0) || !me || me.status !== 'running' || me.lap >= cfg.laps - 1;
+      ctx.emit('flag', null, null, { state: 'final', text: mine ? 'Final lap.' : 'The leader is on the final lap.' });
+      if (me && me.status === 'running') engineer(me, 'final', mine ? 'Final lap.' : 'Leader on the final lap.', 'important', 600);
     }
     function takeFlag(e, clock, t) {
       S.flagOut = true; S.winner = e.eid; S.winnerLaps = e.lap; S.flagClock = clock;
@@ -7833,14 +7877,23 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function finishCar(e, clock, t) {
       if (e.status !== 'running') return;
       e.status = 'finished'; e.finishTime = clock; e.tCross = t;
+      crossed.push(e);
+    }
+    /* cars that cross in the same tick are placed together, once all of them
+       have their times, so no two are told the same position */
+    function announceFinishes() {
+      if (!crossed.length) return;
       updatePositions();
-      e.finishPos = e.position;
-      ctx.emit('finish', e.eid, null, {
-        tCross: t, time: clock, pos: e.position, classPos: e.classPos, laps: e.lap,
-        lapsDown: max(0, S.winnerLaps - e.lap), provisional: true,
-        pit: !!e.pit.phase,          // the line was crossed in the pit lane: it needs its own camera
-      });
-      coolDown(e);
+      for (const e of crossed) {
+        e.finishPos = e.position;
+        ctx.emit('finish', e.eid, null, {
+          tCross: e.tCross, time: e.finishTime, pos: e.position, classPos: e.classPos, laps: e.lap,
+          lapsDown: max(0, S.winnerLaps - e.lap), provisional: true,
+          pit: !!e.pit.phase,          // the line was crossed in the pit lane: it needs its own camera
+        });
+        coolDown(e);
+      }
+      crossed.length = 0;
     }
     /* Practice and qualifying: the session is over for this car. No finish event. */
     function endForCar(e) {
@@ -8495,13 +8548,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function direction(e) {
       const car = e.car, th = T.h[car.ti];
       const along = car.vx * sin(th) + car.vz * cos(th);
-      if (along < -3 && !e.pit.phase) e.wrongT += DT; else e.wrongT = max(0, e.wrongT - 2 * DT);
+      if (along < -3 && !e.pit.phase) e.wrongT = min(2, e.wrongT + DT); else e.wrongT = max(0, e.wrongT - 2 * DT);
       if (e.wrongT > 1.5 && !e.wrongWay) {
         e.wrongWay = true;
         warning(e, 'wrong way', 'Wrong way. Turn around when it is safe.');
         invalidate(e, 'Wrong way');
       }
-      if (along > 3) e.wrongWay = false;
+      if (along > 3) { e.wrongWay = false; e.wrongT = 0; }     // turned round: warned once, not until the count runs down
       if (car.speed > 6 && car.u < car.speed * 0.4 && S.clock - e.spinAt > 4) {
         e.spinAt = S.clock;
         ctx.emit('spin', e.eid, null, { x: car.x, z: car.z });
@@ -9229,9 +9282,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
 
     /* ── Order, gaps and passes ─────────────────────────────────────── */
-    function compare(x, y) {
+    /* `road`: the order on the road, before time penalties and disqualifications */
+    function compare(x, y, road = false) {
       const a = entry(x), b = entry(y);
-      let ga = GROUP[a.status], gb = GROUP[b.status];
+      const as = road && a.status === 'dsq' && a.finishTime !== null ? 'finished' : a.status;
+      const bs = road && b.status === 'dsq' && b.finishTime !== null ? 'finished' : b.status;
+      let ga = GROUP[as], gb = GROUP[bs];
       if (!isRace) { if (ga < 3) ga = 0; if (gb < 3) gb = 0; }
       if (ga !== gb) return ga - gb;
       if (!isRace) {
@@ -9243,15 +9299,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         return (a.bestLap !== null ? a.bestLapAt - b.bestLapAt : 0) || a.seedOrder - b.seedOrder;
       }
       if (ga === 0) {
-        if (a.status === 'finished' && b.status === 'finished') {
+        if (as === 'finished' && bs === 'finished') {
           if (a.lap !== b.lap) return b.lap - a.lap;
           if (a.finishTime === null || b.finishTime === null) return a.finishTime === null ? (b.finishTime === null ? b.progress - a.progress : 1) : -1;
-          const d = adjusted(a) - adjusted(b);
+          const d = road ? a.finishTime - b.finishTime : adjusted(a) - adjusted(b);
           if (abs(d) > 1e-9) return d;
           return a.lastGateAt - b.lastGateAt || a.grid - b.grid;
         }
-        const sa = a.status === 'finished' ? a.lap : a.progress / L;
-        const sb = b.status === 'finished' ? b.lap : b.progress / L;
+        const sa = as === 'finished' ? a.lap : a.progress / L;
+        const sb = bs === 'finished' ? b.lap : b.progress / L;
         return sb - sa || a.grid - b.grid;
       }
       return b.dist - a.dist || a.grid - b.grid;
@@ -9439,10 +9495,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           provisional: !S.complete, tie: false,
         };
       });
-      /* where each car would stand on the road, before time penalties and rulings */
-      const road = order.map(entry).filter(e => isRace && e.finishTime !== null && (e.status === 'finished' || e.status === 'dsq'))
-        .sort((a, b) => b.lap - a.lap || a.finishTime - b.finishTime || a.grid - b.grid);
-      for (const row of rows) { const i = road.findIndex(e => e.eid === row.eid); row.onTrackPos = i < 0 ? row.pos : i + 1; }
+      /* where each car that has crossed the line stands on the road, before time
+         penalties and rulings: the whole field counts, so a lapped car is not
+         moved up past cars that are still on their last lap */
+      const road = isRace ? order.slice().sort((x, y) => compare(x, y, true)) : order;
+      for (const row of rows) {
+        const e = entry(row.eid);
+        row.onTrackPos = isRace && e.finishTime !== null && (e.status === 'finished' || e.status === 'dsq') ? road.indexOf(row.eid) + 1 : row.pos;
+      }
       /* equal to timing precision: the countback decided it, so claim no margin */
       for (let i = 1; i < rows.length; i++) {
         const a = rows[i - 1], b = rows[i];
@@ -9575,6 +9635,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (crossings.length > 1) crossings.sort((p, q) => p.f - q.f || p.e.lastGateAt - q.e.lastGateAt || p.e.grid - q.e.grid);
       for (const c of crossings) lineCross(c.e, c.f);
       crossings.length = 0;
+      announceFinishes();
       if (!scoring) return;
       stewards(false);
       raceControlStep();
@@ -9855,7 +9916,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           e.rail = { mode: 'roll', s, d, d0: d, vf, v: vf, dist: 0, stage: '' };
         } else if (start === 'flying') {
           /* school scenarios are scripted: the grid slot sets who is ahead */
-          const s = mod(-(140 + (mode === 'school' ? (e.grid - 1) * 25 : e.seedOrder * 45)), L);
+          /* sector practice starts a run-up short of the sector instead of the line */
+          const s = mode === 'timetrial' && (cfg.section === 2 || cfg.section === 3) && e.isPlayer
+            ? mod(T.sectorS[cfg.section - 2] - 180, L)
+            : mod(-(140 + (mode === 'school' ? (e.grid - 1) * 25 : e.seedOrder * 45)), L);
           const d = T.line.d[T.idx(s)];
           Ph.place(car, T, s, d, min(55, R.refSpeed(T)[T.idx(s)] * 0.85));
           if (mode === 'quali' || mode === 'timetrial') car.ghost = true;
@@ -10697,7 +10761,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           /* no overlap as the corner arrives: give it up and tuck in. Unless the
              inside is already mine and the gap is still closing */
           const diving = nc.c && m.pass.side === insideSign(nc.c) && m.pass.side * (car.d - t.d) > sepTo(t) - 0.3 && speed > t.v + 1 && gap < 4;
-          if (t.rel > me.len * 0.75 && nc.c && nc.dist < 8 + speed * 0.22 && free.brakingSoon && gap > 0.3 + aggression * 1.5 && !diving) stop = true;
+          if (t.rel > me.len * 0.75 && nc.c && nc.dist < 18 + speed * 0.6 && free.brakingSoon && gap > 0.3 + aggression * 1.5 && !diving) stop = true;
           if (now - m.pass.t0 > 9 || (gap > 30 && now - m.pass.t0 > 2)) stop = true;
           if (t.speed < 2 && t.rel > 0) stop = false;                            // go round a stopped car
         }
@@ -10722,7 +10786,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           const slowCar = t.v < could * 0.84;
           const heldUp = m.held > 1 + 4 * (1 - eager) && faster > -0.6;
           const lapping = t.e.control.blue === entry.eid;               // being waved past me
-          if (gap < range + max(0, speed - t.v) * 1.2 && (faster > threshold || (towed && eager > 0.35) || heldUp || slowCar || lapping)) {
+          /* pulling out in the middle of a corner or its exit costs the drive on to
+             the next straight, so wait for the road to open */
+          const turning = abs(T.line.k[idx(car.s)]) > 0.004 && t.v > speed * 0.7 && !lapping;
+          if (!turning && gap < range + max(0, speed - t.v) * 1.2 && (faster > threshold || (towed && eager > 0.35) || heldUp || slowCar || lapping)) {
             const nc = cornerAhead(car.s + t.rel);
             const inside = lapping ? (t.d > car.d ? -1 : 1) : nc.c && nc.dist < 320 ? insideSign(nc.c) : (t.d > 0 ? -1 : 1);
             const reach = t.rel + 18 + speed * 0.2;
@@ -11051,7 +11118,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         /* bumper to bumper distance, negative while the cars overlap lengthwise */
         const gapLong = fore ? v.rel - (me.front - v.rear) : -v.rel - (v.front - me.rear);
         const closing = fore ? u - v.v : v.v - u;
-        const beside = gapLong < 1.2 + max(0, closing) * 0.3 && (gapLong < -0.25 ? side > 0.7 : side > sep - 0.7);
+        /* a car just ahead with daylight between is not beside: tucking in behind it is safe */
+        const beside = gapLong < (fore ? 0.3 : 1.2) + max(0, closing) * 0.3 && (gapLong < -0.25 ? side > 0.7 : side > sep - 0.7);
 
         if (beside && !v.ghost) {
           /* alongside (or about to be): never steer into it */
@@ -11078,7 +11146,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const inWay = side < sep - 0.2 + held || abs(v.d - pathD) < sep - 0.35 + held;
         const passing = m.pass && m.pass.eid === v.e.eid;
         if (passing) {
-          let want = v.d + m.pass.side * (sep + 0.15);
+          /* down a long straight sit in the tow and pull out late, when the gap is nearly gone */
+          const tow = !stopped && straight > 120 && gapLong > 2.5 + max(0, closing) * 0.9;
+          let want = tow ? v.d : v.d + m.pass.side * (sep + 0.15);
           /* going for the inside: get over there early. Chasing the other car's
              own line into the corner never gets alongside */
           const c = cornerAhead(s);
@@ -13824,7 +13894,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (!pending) return null;
     if (!isObj(pending)) { profile.pendingResult = null; return refuse('unknown-event'); }
     const id = C.parseEventId(pending.eventId);
-    const career = [profile.career, profile.championship].find(c => c && id && c.id === id.careerId);
+    /* a race weekend is kept among the preferences rather than in a slot of its own */
+    const career = [profile.career, profile.championship, profile.prefs?.weekend].find(c => c && id && c.id === id.careerId);
     const result = career ? C.applyResult(career, pending.eventId, pending.classification, pending.extras) : refuse('unknown-event');
     if (result.reason !== 'provisional') profile.pendingResult = null;
     return result;
@@ -15302,6 +15373,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       row('nextClip', 'Next highlight', 'press', ['KeyE'], ['b5']),
       row('photo', 'Photo Mode', 'press', ['KeyP'], ['b2']),
       row('skip', 'Back or skip to results', 'press', ['Escape', 'Backspace'], ['b1']),
+      row('pause', 'Pause menu', 'press', [], ['b9']),       // Options pauses here as it does on the road
     ],
     photo: [
       row('orbitLeft', 'Orbit left', 'analog', ['KeyA'], ['a2-']),
@@ -16570,7 +16642,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const CAPTION_TEXT = {
     'race.green': () => ['Green light', 'important'],
     'race.falsestart': d => (own(d) ? ['False start', 'urgent'] : null),
-    'race.finalLap': () => ['Final lap', 'important'],
+    'race.finalLap': d => [d?.text?.replace(/\.$/, '') || 'Final lap', 'important'],
     'race.checkered': d => (own(d) ? ['Checkered flag', 'important'] : null),
     /* the race director's words where it has them, the flag's name otherwise */
     flag: d => (FLAG_TEXT[d?.state] ? [d.text || FLAG_TEXT[d.state][0], FLAG_TEXT[d.state][1]] : null),
@@ -17970,6 +18042,21 @@ void main() {
   }
 
   /* ═══ 6. The renderer ══════════════════════════════════════════════════ */
+  /* After a context is restored three.js still holds its old dispose listeners,
+     which ask the new context to delete objects of the lost one. Those are gone
+     already, and asking only fills the console, so such requests are dropped. */
+  function forgetLostObjects(ctx, canvas) {
+    let generation = 0;
+    const born = new WeakMap();
+    canvas.addEventListener('webglcontextlost', () => { generation++; }, false);
+    for (const kind of ['Buffer', 'Framebuffer', 'Program', 'Query', 'Renderbuffer', 'Sampler', 'Shader', 'Texture', 'TransformFeedback', 'VertexArray']) {
+      const make = ctx['create' + kind], drop = ctx['delete' + kind];
+      if (!make || !drop) continue;
+      ctx['create' + kind] = function (...a) { const o = make.apply(this, a); if (o) born.set(o, generation); return o; };
+      ctx['delete' + kind] = function (o) { if (!o || !born.has(o) || born.get(o) === generation) drop.call(this, o); };
+    }
+  }
+
   RN.create = function create(canvas, settings) {
     let cfg = settings || (P1.data && P1.data.DEFAULT_SETTINGS ? P1.data.DEFAULT_SETTINGS() : {});
     let Q = qualityFrom(cfg);
@@ -17983,6 +18070,7 @@ void main() {
     gl.shadowMap.type = THREE.PCFShadowMap;         // its radius follows the sky (PCFSoft ignores it)
     gl.info.autoReset = false;
     gl.setClearColor(0x0e1013, 1);
+    forgetLostObjects(gl.getContext(), canvas);
     /* a few devices cannot draw into half-float images: there the world goes
        straight to the screen, without the effects that need one */
     const floatTargets = !!(gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'));
@@ -28944,6 +29032,14 @@ varying vec3 vScGlow;
       const m1 = c.off + CAP + (depth - CAP) * 0.45;
       quadToward(kit.solid, pt(a, c.off + CAP, c.h + 0.15), pt(b, c.off + CAP, c.h + 0.15), pt(b, m1, backB * 0.72), pt(a, m1, backA * 0.72), 0, 1, 0, ash.clone().multiplyScalar(0.9 + 0.2 * M.hash2(i, 71)));
       quadToward(kit.solid, pt(a, m1, backA * 0.72), pt(b, m1, backB * 0.72), pt(b, depth + 3, null), pt(a, depth + 3, null), 0, 1, 0, ashDark.clone().multiplyScalar(0.9 + 0.2 * M.hash2(i, 73)));
+      /* close the bank where it stands above its neighbour, and at both ends of the
+         cliff: left open, the ash slopes show as thin slivers from along the road */
+      for (const [nb, st, back, dir] of [[prev, a, backA, -1], [next, b, backB, 1]]) {
+        if (nb && nb.h >= c.h - 0.05) continue;
+        const side3 = [dir * along[0], 0, dir * along[2]], wall = ashDark.clone().multiplyScalar(0.85);
+        quadToward(kit.solid, pt(st, c.off + CAP, null), pt(st, m1, null), pt(st, m1, back * 0.72), pt(st, c.off + CAP, c.h + 0.15), ...side3, wall);
+        quadToward(kit.solid, pt(st, m1, null), pt(st, depth + 3, null), pt(st, m1, back * 0.72), pt(st, m1, back * 0.72), ...side3, wall);
+      }
       /* flanks: where this column stands forward of, or above, its neighbour */
       for (const [nb, st, dir] of [[prev, a, -1], [next, b, 1]]) {
         const other = nb ? nb.off : c.off + CAP, oh = nb ? nb.h : 0;
@@ -35703,10 +35799,14 @@ uniform float uBoatT, uBoatK, uBoatSea;
       lastTick = -Infinity; lastTime = null; greenAt = null; fState = null;
     }
 
+    /* true while a crossing or a retirement still has seconds left to record */
+    const recording = () => !disposed && [...pins.values(), ...incidents.values()].some(w => w.open);
+
     return {
       hz, seconds, cars, finishes,
       get revision() { return revision; },
       get player() { return player; },
+      get recording() { return recording(); },
       sample, truncate, pinFinish,
       finishClip(eid) {
         const w = pins.get(eid ?? player ?? [...pins.keys()][0]);
@@ -35719,8 +35819,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
          leaving a replay early (or a fast-resolve) cannot cut a pinned clip short.
          Ordinary ticks with no driver input: it changes no result. */
       settle() {
-        const waiting = () => [...pins.values(), ...incidents.values()].some(w => w.open);
-        for (let n = 0; n < 600 && !disposed && waiting(); n++) { sim.tick(null); sample(); }
+        for (let n = 0; n < 600 && recording(); n++) { sim.tick(null); sample(); }
       },
       /* cheap test for "is there a lap or an attempt to look at" */
       hasLap: () => !!bestLap || (solo && lapRing.length > 0),
@@ -37317,7 +37416,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* metres along the lap from `from` forward to `to` */
   const forward = (from, to, L) => M.mod(to - from, L);
   const known = v => v !== '' && v !== '—' && !!v;
-  const KEY_CARD = [['throttle', 'Throttle'], ['brake', 'Brake'], ['steer', 'Steer'], ['camera', 'Camera'], ['pause', 'Pause']];
+  const KEY_CARD = [['throttle', 'Throttle'], ['brake', 'Brake'], ['steer', 'Steer'], ['overtake', 'Overtake'], ['camera', 'Camera'], ['pause', 'Pause']];
 
   /* a small original badge per team: its two colours in its livery pattern */
   const BADGE_ART = {
@@ -37700,11 +37799,15 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const vc = viewCar(view, eid) || car;
     cls(ui.hud, 'minimal', set.hud === 'minimal');
     cls(ui.hud, 'engineer', set.hud === 'engineer');
+    /* from the driver's seat the road, the mirrors and the wheel display stay clear */
+    const seat = (ui.camMode || set.camera) === 'cockpit';
+    cls(ui.hud, 'cockpit', seat);
+    cls(ui.damage, 'looks', car.damageMode === 'cosmetic');
     placePit(set.pitSide === 'left');
     keepClearOfMirror(set);
     chosenBlocks(set);
     /* a new size or layout changes how many tower rows fit */
-    if (set.hud !== ui.lookHud || set.hudScale !== ui.lookScale) { ui.lookHud = set.hud; ui.lookScale = set.hudScale; s.layoutT = 0; }
+    if (set.hud !== ui.lookHud || set.hudScale !== ui.lookScale || seat !== ui.lookSeat) { ui.lookHud = set.hud; ui.lookScale = set.hudScale; ui.lookSeat = seat; s.layoutT = 0; }
 
     s.acc10 += dt; s.acc20 += dt; s.layoutT -= dt;
     readEvents(sim, eid);
@@ -38055,6 +38158,17 @@ uniform float uBoatT, uBoatK, uBoatSea;
         if (i === 0) { s.sec[1] = null; s.sec[2] = null; }      // a new lap clears the old sectors
       }
     }
+    /* sector practice: the first pass through the chosen sector is timed on its own */
+    const p = entry.section;
+    if (p?.time > 0 && s.sectionSeen !== p.time) {
+      s.sectionSeen = p.time;
+      const best = s.pb?.sectors?.[p.i], beat = !(best > 0) || p.time <= best;
+      if (p.valid) {
+        s.sec[p.i] = { t: p.time, kind: beat ? 'pb' : 'slow' };
+        if (best > 0) { s.split = { d: p.time - best, kind: beat ? 'best' : 'slow' }; s.splitT = 5; }
+      }
+      banner(`Sector ${p.i + 1}: ${F.time(p.time)}`, p.valid ? 'Restart from the pause menu to try it again' : 'Off the track, so it does not count', 5);
+    }
     const live = entry.sector ?? -1;
     for (let i = 0; i < 3; i++) {
       const box = ui.sectors[i], v = s.sec[i];
@@ -38127,7 +38241,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     if (!row || !row.offsetHeight) return;
     const top = ui.tower.getBoundingClientRect().top;
     /* whatever sits bottom left (map, and the pit panel if it opens there) bounds the tower */
-    const mapTop = ui.bl.offsetHeight ? ui.bl.getBoundingClientRect().top : g.innerHeight - 8;
+    let mapTop = ui.bl.offsetHeight ? ui.bl.getBoundingClientRect().top : g.innerHeight - 8;
+    if (ui.lookSeat) mapTop = Math.min(mapTop, g.innerHeight * 0.57);       // the left mirror is below that
     s.towerCap = Math.max(5, Math.floor((mapTop - top - 14) / (row.offsetHeight + 1)));
   }
   function towerRow(i) {
@@ -38391,6 +38506,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     for (const r of ui.keyRows) {
       const name = label(r.action, 'drive');
       text(r.key, known(name) ? name : '—');
+      show(r.row, r.action !== 'overtake' || !!D.CLASSES[car.cls]?.ers);   // only where the car has it
     }
     text(ui.keyNote, P1.input?.device === 'keyboard' ? 'Arrow keys work the pit menu.' : '');
     show(ui.keyNote, P1.input?.device === 'keyboard');
@@ -38504,6 +38620,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       style(ui.fuelSub, 'color', sub.startsWith('Short') ? 'var(--bad)' : '');
     } else sub = 'measuring use';
     text(ui.fuelSub, sub);
+    cls(ui.fuelSub, 'short', sub.startsWith('Short'));
     const ers = !!D.CLASSES[car.cls]?.ers;
     show(ui.energyBlock, ers);
     if (ers) {
@@ -38526,6 +38643,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     set(ui.tags.drs, !!c.drs, car.drsOpen ? 'on' : car.drsAvailable ? 'ready' : '');
     text(ui.tags.drs, car.drsOpen ? 'WING OPEN' : car.drsAvailable ? `WING ${label('drs', 'drive')}` : 'WING');
     set(ui.tags.ot, !!c.ers, car.overtakeOn ? 'hot' : (car.energy ?? 0) > 2e5 ? 'ready' : '');
+    text(ui.tags.ot, !car.overtakeOn && (car.energy ?? 0) > 2e5 ? `OVERTAKE ${label('overtake', 'drive')}` : 'OVERTAKE');
     set(ui.tags.lim, !!car.pitLimiter, 'warm');
     set(ui.tags.abs, !!car.absActive, 'warm');
     set(ui.tags.tc, !!car.tcActive, 'warm');
@@ -38728,9 +38846,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
   }
   function recommended(sim, entry) {
     const car = entry.car, d = car.dmg || {};
+    const hurt = car.damageMode !== 'cosmetic';                 // looks-only damage is not worth box time
     const plan = {
       compound: advisedCompound(sim, car, entry),
-      repairs: { frontWing: d.frontAero > 0.12, rear: d.rearAero > 0.12, steering: Math.abs(d.steering || 0) > 0.12, radiator: d.radiator > 0.12 },
+      repairs: { frontWing: hurt && d.frontAero > 0.12, rear: hurt && d.rearAero > 0.12, steering: hurt && Math.abs(d.steering || 0) > 0.12, radiator: hurt && d.radiator > 0.12 },
       fuel: 0,
     };
     if (D.CLASSES[car.cls]?.refuel) {
@@ -38841,7 +38960,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
         p.note = 'Stop canceled';
       } else {
         const empty = !p.plan.compound && !Object.values(p.plan.repairs).some(Boolean) && !p.plan.fuel;
-        if (empty) { p.plan = recommended(sim, entry); p.note = 'Recommended stop requested'; }
+        /* a plan we advised and the player left alone is worked out again: the car may be damaged since */
+        const untouched = p.advised && JSON.stringify(copyPlan(p.plan)) === p.advised;
+        if (empty || untouched) { p.plan = recommended(sim, entry); p.advised = JSON.stringify(copyPlan(p.plan)); p.note = 'Recommended stop requested'; }
         else p.note = 'Stop requested';
         sim.requestPit?.(eid, copyPlan(p.plan));
       }
@@ -39559,6 +39680,12 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const settings = () => UI.settings();
   const apply = patch => UI.apply(patch);
   const label = (action, context, device) => P1.input?.label?.(action, context, device) ?? '';
+  /* right stick for turning previews: the pad in use only, so that a wheel or a
+     second pad resting off centre does not spin the view */
+  const lookStick = () => ['lookX', 'lookY'].map(id => {
+    const v = P1.input?.value?.(id, 'drive') || 0;
+    return Math.abs(v) > 0.2 ? v : 0;
+  });
   const mph = () => settings().units === 'mph';
   const speedText = kmh => `${Math.round(mph() ? kmh * 0.621371 : kmh)} ${F.speedUnit(settings().units)}`;
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -39708,20 +39835,38 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* once the event has been left, the order as it stood is the result */
   const settled = rows => (rows || []).map(r => Object.assign({}, r, { provisional: false },
     r.status === 'running' || r.status === 'grid' ? { status: 'finished' } : null));
+  const playerRow = rows => rows?.find(x => x.isPlayer || x.driverId === 'player');
+  const saidCutOff = pos => UI.toast(pos ? `Your last race was cut off. The result is recorded: P${pos}.` : 'Your last race was cut off. The result is recorded.', { ms: 8000 });
+  /* the page closed on a race that had been run: the app settled it on the way
+     out, and the next visit says so */
+  S.noteCutOff = function (res) {
+    const p = loadLatest();
+    if (!p?.prefs || !res?.careerResult?.applied) return;
+    p.prefs.lastCutOff = { pos: playerRow(res.classification)?.pos ?? null };
+    saveDriver();
+  };
   function commitPending(p) {
-    if (!p?.pendingResult || !Cr()) return null;
+    if (!p || !Cr()) return null;
+    if (p.prefs?.lastCutOff) {
+      saidCutOff(p.prefs.lastCutOff.pos);
+      delete p.prefs.lastCutOff;
+      saveDriver();
+    }
+    if (!p.pendingResult) return null;
     const held = p.pendingResult;
     let r = Cr().commitPending(p);
     if (r?.reason === 'provisional' && p.pendingResult) {
       p.pendingResult.classification = settled(p.pendingResult.classification);
       r = Cr().commitPending(p);
     }
-    saveDriver();
-    /* a result still waiting here was cut off by a closed tab or a reload: say what was saved */
+    /* a result still waiting here was cut off without warning: say what was saved */
     if (r?.applied) {
-      const me = held.classification?.find(x => x.isPlayer || x.driverId === 'player');
-      UI.toast(me?.pos ? `Your last race was cut off. The result is recorded: P${me.pos}.` : 'Your last race was cut off. The result is recorded.', { ms: 8000 });
+      const found = findCampaign(p, Cr().parseEventId(held.eventId)?.careerId);
+      if (found) p.prefs.lastCampaign = found.kind;
+      keepSheet(p, held);
+      saidCutOff(playerRow(held.classification)?.pos);
     }
+    saveDriver();
     return r;
   }
   /* Career, championship and weekend results: applies the classification if
@@ -39746,12 +39891,11 @@ uniform float uBoatT, uBoatK, uBoatSea;
         noContest: res.classification.some(r => r.noContest) || undefined,
       };
       const rows = final ? settled(res.classification) : res.classification;
-      if (found.kind === 'weekend') out = Cr().applyResult(found.c, res.eventId, rows, extras);
-      else {
-        p.pendingResult = Cr().freezeResult(res.eventId, rows, extras);
-        saveDriver();                                   // survives a closed tab
-        out = Cr().commitPending(p);
-      }
+      /* one result can wait at a time: an older one is settled before this takes its place */
+      if (p.pendingResult && p.pendingResult.eventId !== res.eventId) commitPending(p);
+      p.pendingResult = Cr().freezeResult(res.eventId, rows, extras);
+      saveDriver();                                     // survives a closed tab
+      out = Cr().commitPending(p);
     }
     if (out?.applied || out?.reason === 'already-applied') {
       p.prefs.lastCampaign = found.kind;
@@ -39890,6 +40034,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   function formScreen(cls, title, opts) {
     const rows = h('div.rows.scroll.grow', { role: 'group' }), preview = h('div.panel.preview.grow.scroll');
     const side = h('div.hdr-side'), foot = footer();
+    const note = h('p.form-help', { 'aria-live': 'polite' });   // what the focused row does, for rows that say
     let list = [], timer = 0;
     const form = {
       changed() { for (const r of list) r.refresh?.(); form.schedule(); },
@@ -39902,6 +40047,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       rebuild() { const key = UI.focused?.dataset.key; form.fill(); if (key) UI.refocus(key); form.schedule(); },
       schedule() { g.clearTimeout(timer); timer = g.setTimeout(form.render, 50); },
       render() {
+        /* no space is set aside where no row in use has anything to say */
+        note.style.display = list.some(r => r.help && !r.classList?.contains('disabled')) ? '' : 'none';
         const top = preview.scrollTop;
         preview.textContent = '';
         try { opts.preview(preview, form); } catch (err) { console.warn(err); }
@@ -39913,7 +40060,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       },
     };
     const el = h('div.setup.' + cls, h('div.scrim.dark'), header(title, side),
-      h('div.body', h('div.col.left', rows), h('div.col.right', preview)), foot);
+      h('div.body', h('div.col.left', rows, note), h('div.col.right', preview)), foot);
+    el.addEventListener?.('ui-focus', e => { note.textContent = (rows.contains(e.target) && e.target.help) || ''; });
     form.fill();
     form.footer();
     return {
@@ -40285,7 +40433,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (menu.clientHeight && menu.scrollHeight > menu.clientHeight + 1) menu.classList.add('tight');
     }
     function paint() {
-      loadLatest();
+      const p = loadLatest();
+      if (p) commitPending(p);   // says so if the last race was cut off
       menu.textContent = '';
       const grid = h('div.grid');
       let first = true;
@@ -40797,11 +40946,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       get sky() { return env; },
       draw(dt) {
         if (!loaded() || !bay.canvas.isConnected || !bay.canvas.clientWidth) return;
-        for (const p of g.navigator?.getGamepads?.() || []) {
-          if (!p?.connected || p.axes.length < 4) continue;
-          const x = Math.abs(p.axes[2]) > 0.2 ? p.axes[2] : 0, y = Math.abs(p.axes[3]) > 0.2 ? p.axes[3] : 0;
-          if (x || y) turnBy(x * dt * 2.2, y * dt * 1.2);
-        }
+        const [x, y] = lookStick();
+        if (x || y) turnBy(x * dt * 2.2, y * dt * 1.2);
         const { view, T } = bay.track, car = view.cars[0];
         const key = skyKey(want.conditions);
         if (key !== lit) {
@@ -41575,12 +41721,18 @@ uniform float uBoatT, uBoatK, uBoatSea;
         update() { const c = I.capturing; if (c) timer.textContent = `Gives up in ${Math.ceil(c.msLeft / 1000)} s`; },
         onClose() { cancel?.(); },
       });
+      const before = copy(I.bindings[context]);
       cancel = I.capture(context, a.id, result => {
         if (result) {
           saveBindings();
           rebuild();
+          /* taking an input from another action moves that one too: say so */
+          const moved = I.actionList(context).filter(x => x.id !== a.id && JSON.stringify(I.bindings[context][x.id]) !== JSON.stringify(before[x.id])).map(x => {
+            const names = I.labels(x.id, context, result.device === 'keyboard' ? 'keyboard' : padDevice());
+            return names.length ? `${x.name} moved to ${names.join(', ')}` : `${x.name} is now not bound`;
+          });
           if (result.conflicts?.length) UI.toast(`${result.label} is now shared. Check the warning below the list.`, { type: 'warn' });
-          else UI.toast(`${a.name}: ${result.label}`);
+          else UI.toast([`${a.name}: ${result.label}`, ...moved].join('. ') + (moved.length ? '.' : ''), moved.length ? { ms: 6000 } : {});
         } else UI.toast('Binding unchanged');
         handle.close();
       }, { replace: true, device, cancel: a.id === 'pause' ? [] : ['p:b9'] });
@@ -41842,8 +41994,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const race = { label: 'Quit to main menu', body: over ? 'Your race is over.' : 'This race will not be classified.', yes: 'Quit', screen: null,
       restart: 'Restart race', restartBody: over ? 'A new race starts from the beginning.' : 'Your progress in this race is lost.' };
     if (!cfg) return race;
-    if (cfg.school) return { label: 'Leave the test', body: 'This attempt is not scored.', yes: 'Leave', screen: 'school', restart: 'Restart test', restartBody: 'The test starts again.' };
-    if (cfg.timeTrial) return { label: 'End time trial', body: 'Your best laps are already saved.', yes: 'End', screen: 'timetrial', restart: 'Restart run', restartBody: 'You start again from a rolling start.' };
+    /* a test or a time trial run can be taken again at once: nothing scored is lost */
+    if (cfg.school) return { label: 'Leave the test', body: 'This attempt is not scored.', yes: 'Leave', screen: 'school', restart: 'Restart test', instant: true };
+    if (cfg.timeTrial) return { label: 'End time trial', body: 'Your best laps are already saved.', yes: 'End', screen: 'timetrial', restart: 'Restart run', instant: true };
     const id = typeof cfg.id === 'string' && Cr()?.parseEventId?.(cfg.id);
     const found = id && who() && findCampaign(who(), id.careerId);
     if (found) return { label: found.kind === 'career' ? 'Leave to the weekend screen' : 'Leave this session', yes: 'Leave',
@@ -41857,6 +42010,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const cfg = sim?.cfg;
     if (!cfg || !sim.weather?.apply || !sim.weather.current || sim.phase === 'complete' || cfg.school || cfg.timeTrial || cfg.follow
       || cfg.mode === 'watch' || sim.player === null || sim.player === undefined) return false;
+    /* after your own flag (or retirement) there is no run left to change, only one to spoil */
+    const mine = sim.entries?.[sim.player]?.status;
+    if (mine && mine !== 'grid' && mine !== 'running') return false;
     const id = typeof cfg.id === 'string' && Cr()?.parseEventId?.(cfg.id);
     return id ? id.type === 'practice' : true;
   }
@@ -41893,11 +42049,22 @@ uniform float uBoatT, uBoatK, uBoatSea;
         UI.prompts([['nav', 'Move and adjust'], ['back', 'Back']])));
     return { el };
   });
+  /* a controller that dropped during an event, remembered until the car is
+     released: it may happen (and come back) while a screen opened from Pause is
+     up, and Pause has to know when it is shown again */
+  let padDrop = null;
+  P1.bus.on('input:disconnected', p => {
+    if (p?.wasActive !== false && ['event', 'finish', 'paused'].includes(P1.app?.state)) padDrop = { joined: null };
+  });
+  P1.bus.on('input:connected', p => { if (padDrop) padDrop.joined = p; });
+  P1.bus.on('ui:screen', p => { if (!p?.id || p.id === 'home' || p.id === 'loading') padDrop = null; });
   UI.register('pause', params => {
     const info = params.info || P1.hud?.summary?.() || {};
     const note = h('div.device-note');
     let reason = params.reason || null, offs = [], joined = null;
     const meters = h('div');
+    /* paused over the finish replay: nothing is being driven, so nothing is counted down */
+    const watching = P1.app?.pausedFrom === 'finish', go = watching ? 'Resume replay' : 'Resume';
     const meter = (name, centre) => {
       const bar = h('i.proc'), num = h('b');
       meters.append(h('div.axis-meter', h('span', name), h('div.bar' + (centre ? '.center' : ''), bar), num));
@@ -41909,21 +42076,22 @@ uniform float uBoatT, uBoatK, uBoatSea;
       note.textContent = reason === 'resumed' ? 'Your event is back where you left it. The car is released after a countdown.'
         : reason === 'restarted' ? 'The saved moment could not be restored exactly, so this session starts again from the beginning.'
         : reason === 'disconnect' ? 'Controller disconnected. Reconnect it, or carry on with the keyboard, then resume.'
+        : reason === 'reconnect' && watching ? `Controller connected${pad ? ': ' + pad.id.split('(')[0].trim() : ''}.`
         /* name the buttons of the pad that came back, even before it has been touched */
         : reason === 'reconnect' ? `Controller connected${pad ? ': ' + pad.id.split('(')[0].trim() : ''}. Check the preview, then resume. Shift ${label('gearUp', 'drive', pad?.type)} / ${label('gearDown', 'drive', pad?.type)}, pause ${label('pause', 'drive', pad?.type)}.`
           : reason === 'focus' ? 'The game paused because the window lost focus.'
             : reason === 'context' ? 'The graphics were interrupted. Resume when the picture is back.' : '';
       note.style.display = note.textContent ? '' : 'none';
-      meters.style.display = reason === 'disconnect' || reason === 'reconnect' ? '' : 'none';
+      meters.style.display = !watching && (reason === 'disconnect' || reason === 'reconnect') ? '' : 'none';
     }
     const release = () => { if (P1.app?.resume) P1.app.resume(); else UI.clear(); };
     /* after a controller drop or a restored event the car is held for three seconds so hands can settle */
     let countdown = 0, resumeBtn = null;
-    const paintCount = () => { resumeBtn.textContent = countdown > 0 ? `Releasing the car in ${Math.ceil(countdown)}…` : 'Resume'; };
+    const paintCount = () => { resumeBtn.textContent = countdown > 0 ? `Releasing the car in ${Math.ceil(countdown)}…` : go; };
     const stopCount = () => { countdown = 0; paintCount(); };
     const resume = () => {
       if (countdown > 0) return;
-      if (!['disconnect', 'reconnect', 'resumed', 'restarted'].includes(reason)) { release(); return; }
+      if (watching || !['disconnect', 'reconnect', 'resumed', 'restarted'].includes(reason)) { release(); return; }
       countdown = 3; paintCount();
     };
     const ask = async (title, body, yes, fn) => { if (await UI.confirm({ title, body, yes, danger: true })) fn(); };
@@ -41949,9 +42117,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
         markedHeader('Paused'),
         chips.length ? h('div.kicker', chips.map(c => h('span.chip', c))) : null,
         note, meters,
-        (resumeBtn = UI.button('Resume', resume, { cls: 'primary', key: 'resume', autofocus: true })),
+        (resumeBtn = UI.button(go, resume, { cls: 'primary', key: 'resume', autofocus: true })),
         canRewind ? UI.button('Rewind a few seconds', () => P1.app.rewind(), { key: 'rewind' }) : null,
-        UI.button(leave.restart, () => ask(leave.restart + '?', leave.restartBody, 'Restart', () => P1.app?.restart?.()), { key: 'restart' }),
+        UI.button(leave.restart, () => (leave.instant ? P1.app?.restart?.() : ask(leave.restart + '?', leave.restartBody, 'Restart', () => P1.app?.restart?.())), { key: 'restart' }),
         conditionsOpen(P1.app?.sim) ? UI.button('Change conditions', () => UI.push('changeconditions'), { key: 'conditions' }) : null,
         UI.button('Settings', () => UI.push('settings'), { key: 'settings' }),
         UI.button('Controls', () => UI.push('controls'), { key: 'controls' }),
@@ -41961,11 +42129,23 @@ uniform float uBoatT, uBoatK, uBoatSea;
         UI.button(leave.label, () => ask(leave.label + '?', leave.body, leave.yes, () => (leave.screen ? quitTo(leave.screen, leave.params) : P1.app?.quit?.())), { key: 'quit' }),
         UI.prompts([['accept', 'Select'], ['back', 'Resume']])));
     paintNote();
+    let shows = 0, shownAt = 0;
     return {
       el,
-      onBack() { if (countdown > 0) stopCount(); else resume(); },
+      onBack() {
+        if (countdown > 0) stopCount();
+        /* a double press on the way back from Settings or Controls stays here */
+        else if (shows < 2 || g.performance.now() - shownAt > 450) resume();
+      },
       onPause() { if (countdown > 0) stopCount(); else resume(); },
       onShow() {
+        shows++;
+        shownAt = g.performance.now();
+        if (padDrop) {
+          joined = padDrop.joined || joined;
+          reason = padDrop.joined ? 'reconnect' : 'disconnect';
+          paintNote();
+        }
         offs = [
           P1.bus.on('input:disconnected', p => { if (p?.wasActive !== false) { reason = 'disconnect'; stopCount(); paintNote(); } }),
           P1.bus.on('input:connected', p => { if (reason === 'disconnect') { joined = p; reason = 'reconnect'; paintNote(); } }),
@@ -42256,6 +42436,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
     if (gone && me.pos < grid) out.push(`${plural(gone, 'car')} that started ahead of you did not finish.`);
     const passes = count(report.passes), passed = count(report.passedBy);
     if (passes || passed) out.push(`You passed ${plural(passes, 'car')} on track; ${passed ? `${plural(passed, 'car')} passed you` : 'nobody passed you back'}.`);
+    /* passing does not count the pit lane: say what a stop or a drive through it cost */
+    const pitted = (report.laps || []).some(l => l.pit) || (report.pits?.length || 0) > 0;
+    const lost = road - (grid - passes + passed - gone);
+    if (pitted && lost > 1) out.push(`Time in the pit lane cost you about ${lost} places.`);
     if (!out.length) out.push(me.pos === grid ? 'No passes, penalties or retirements moved you from your grid place.' : 'Places changed hands away from your own passes: stops and other incidents did the rest.');
     return out;
   }
@@ -42462,17 +42646,27 @@ uniform float uBoatT, uBoatK, uBoatSea;
         stat('Laps run', String(me.laps ?? laps.length));
         stat('Laps not counted', String(laps.filter(l => l.valid === false).length));
       } else if (me) {
-        const grid = report.grid ?? me.grid, net = grid - me.pos;
+        const overall = report.grid ?? me.grid;
+        /* a mixed field: the grid place, the places gained and the gap are all within the class */
+        const grid = m.mixed ? 1 + m.rivals.filter(r => r !== me && r.grid < me.grid).length : overall;
+        const net = grid - (m.mixed ? me.classPos : me.pos);
         const road = report.onTrackPos ?? sheetRoad(me);
         const moved = !OUT[me.status] && road !== me.pos;      // the flag order was changed by a ruling
-        stat('Started', 'P' + grid);
+        stat('Started', 'P' + grid, m.mixed ? `in class · P${overall} overall` : null);
         if (moved) stat('Crossed the line', 'P' + road, m.mixed ? 'overall' : 'on the road');
         stat(moved ? 'Classified' : 'Finished', OUT[me.status] ? '—' : 'P' + (m.mixed ? me.classPos : me.pos),
           OUT[me.status] ? OUT[me.status] : m.mixed ? `in class of ${m.rivals.length} · P${me.pos} overall` : `of ${rows.length}`);
         stat('Net places', OUT[me.status] ? '—' : net > 0 ? '+' + net : String(net).replace('-', '−'));
-        if (me.pos === 1) stat('Race time', me.time ? F.time(me.time) : '—');
-        else stat('Gap to winner', gapText(m, me));
-        stat('Best lap', report.bestLap || me.bestLap ? F.time(report.bestLap || me.bestLap) : '—', fastest ? (fastest.eid === me.eid ? 'fastest of the race' : `fastest lap ${F.time(fastest.bestLap)}`) : '');
+        if ((m.mixed ? me.classPos : me.pos) === 1) stat('Race time', me.time ? F.time(me.time) : '—');
+        else stat(m.mixed ? 'Gap to class winner' : 'Gap to winner', fieldGap(me));
+        /* pit in and out laps do not count for a best lap; when every counting lap had a stop, say so */
+        const clean = report.bestLap || me.bestLap;
+        const classBest = m.mixed ? m.rivals.reduce((a, r) => (r.bestLap > 0 && (!a || r.bestLap < a.bestLap) ? r : a), null) : null;
+        const stopped = clean ? null : (report.laps || []).filter(l => l.pit && l.valid !== false && l.time > 0).map(l => l.time);
+        stat('Best lap', clean ? F.time(clean) : stopped.length ? F.time(Math.min(...stopped)) : '—',
+          stopped?.length ? 'on a lap with a pit stop'
+            : m.mixed ? (classBest ? (classBest.eid === me.eid ? 'fastest in class' : `class best ${F.time(classBest.bestLap)}`) : '')
+              : fastest ? (fastest.eid === me.eid ? 'fastest of the race' : `fastest lap ${F.time(fastest.bestLap)}`) : '');
         stat('Pit stops', String(count(report.pits ?? me.pits)));
         const pen = seconds(report.penalties) || seconds(me.penalty);
         stat('Penalties', pen ? `+${pen} s` : 'None');
@@ -42492,7 +42686,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         const hel = D.driverById(d.driverId)?.helmet || d.livery?.helmet;
         podium.append(h('div.step.' + cls + (me && r.eid === me.eid ? '.me' : ''),
           h('div.who', helmet(hel?.shell || '#f2b33d', hel?.visor, D.teamById(r.teamId)?.colors.stripe), h('b', me && r.eid === me.eid ? 'You' : r.name),
-            h('small', D.teamById(r.teamId)?.name || ''), h('small.num', gapText(m, r))),
+            h('small', D.teamById(r.teamId)?.name || ''), h('small.num', fieldGap(r))),
           h('div.plate', String(n))));
       }
       const notes = h('div.notes');
@@ -42536,6 +42730,15 @@ uniform float uBoatT, uBoatK, uBoatSea;
     function gapToQuickest(r) {
       const lead = m.rivals[0];
       return !(r.bestLap > 0) ? '—' : r === lead ? 'Quickest' : lead?.bestLap > 0 ? `+${(r.bestLap - lead.bestLap).toFixed(3)}` : '—';
+    }
+    /* the race gap: to the class winner where classes share the road */
+    function fieldGap(r) {
+      const lead = m.rivals[0];
+      if (!m.mixed || OUT[r.status]) return gapText(m, r);
+      if (r === lead) return r.time ? F.time(r.time) : '—';
+      const laps = (lead?.laps ?? r.laps) - r.laps;
+      if (laps > 0) return `+${plural(laps, 'lap')}`;
+      return r.time && lead?.time ? `+${(r.time - lead.time).toFixed(3)}` : '—';
     }
     /* the front of a timed session, with your own row if you are further back */
     function quickest() {
@@ -42652,12 +42855,14 @@ uniform float uBoatT, uBoatK, uBoatSea;
           change: h('td' + (change > 0 ? '.good' : change < 0 ? '.bad' : '.dim'), change > 0 ? '+' + change : String(change).replace('-', '−')),
         };
         return h('tr' + (m.me && r.eid === m.me.eid ? '.me' : ''), {
-          'data-f': '', 'data-key': 'row:' + r.eid, tabindex: '-1', onclick: () => { memo.selected = r.eid; paintDetail(); },
+          'data-f': '', 'data-key': 'row:' + r.eid, tabindex: '-1', onclick: () => { memo.selected = viewing = r.eid; paintDetail(); },
         }, columns.map(c => cells[c[0]]));
       }));
       const detail = h('div.panel.detail.grow.scroll');
+      /* moving along the rows previews a driver; only choosing one is remembered */
+      let viewing = memo.selected;
       function paintDetail() {
-        const r = m.rows.find(x => x.eid === memo.selected) || m.me || m.rows[0];
+        const r = m.rows.find(x => x.eid === viewing) || m.me || m.rows[0];
         detail.textContent = '';
         if (!r) return;
         const e = driverRow(r);
@@ -42686,7 +42891,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
             h('td', !m.timed && chart[i] ? 'P' + chart[i] : ''))))));
         }
       }
-      showDriver = eid => { if (memo.selected !== eid) { memo.selected = eid; paintDetail(); } };
+      showDriver = eid => { if (viewing !== eid) { viewing = eid; paintDetail(); } };
       paintDetail();
       content.append(
         h('div.col.main', h('div.panel.grow.scroll', h('table.grid', h('thead', head), body)),
@@ -42937,10 +43142,11 @@ uniform float uBoatT, uBoatK, uBoatSea;
       const again = campaign ? (m.noContest ? 'Race again' : scoring ? 'Retry as exhibition' : null)
         : res.kind === 'watch' ? 'Watch again' : res.kind === 'timetrial' ? 'Drive again' : 'Race again';
       const save = () => {
-        const n = saveHighlights(clips, res.eventId);
+        const { saved: n, unstored } = saveHighlights(clips, res.eventId);
         if (!n) return;
-        memo.savedClips = true;
-        UI.toast(`${plural(n, 'highlight')} saved to the gallery`);
+        memo.savedClips = unstored ? 'kept' : true;
+        UI.toast(unstored ? `${plural(n, 'highlight')} kept until you close the page: the browser is not storing data.` : `${plural(n, 'highlight')} saved to the gallery`,
+          unstored ? { type: 'warn', ms: 8000 } : {});
         buildBar();
         UI.refocus('save-clips');
       };
@@ -42950,7 +43156,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         canShowEnding(m) ? UI.button(!m.me || onPodium(m) ? 'See the podium' : 'Pit-lane return', openEnding, { key: 'ending' }) : null,
         replay ? UI.button('Replay finish', () => P1.app.replayFinish(), { cls: campaign ? '' : 'primary', key: 'replay', autofocus: !campaign }) : null,
         P1.app?.playHighlights && res.highlightsAvailable ? UI.button('Highlights', () => P1.app.playHighlights(), { key: 'highlights' }) : null,
-        clips.length && P1.replay?.galleryEntry ? UI.button(memo.savedClips ? 'Highlights saved' : 'Save highlights', save, { key: 'save-clips', disabled: memo.savedClips }) : null,
+        clips.length && P1.replay?.galleryEntry ? UI.button(memo.savedClips === 'kept' ? 'Highlights kept' : memo.savedClips ? 'Highlights saved' : 'Save highlights', save, { key: 'save-clips', disabled: memo.savedClips }) : null,
         again ? UI.button(again, () => { memo = { eventId: null }; launch(() => P1.app?.restart?.()); }, { key: 'restart' }) : null,
         UI.button('Main menu', () => leaveTo('home'), { key: 'menu', autofocus: !replay && !campaign }),
         scoring ? h('span.hdr-note', `${forward} keeps this result. A retry scores no points.`) : null,
@@ -42975,9 +43181,17 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (memo.tab === 'analysis' && chartCanvas?.isConnected) lapChart(chartCanvas);
       if (memo.tab === 'time') chartDraw?.();
     };
+    let shownAt = 0, shows = 0;
+    /* a double press on the ending's Skip button must not start the replay behind it
+       (a single mouse click, detail 1, is always taken) */
+    el.addEventListener?.('click', e => {
+      if (shows > 1 && e.detail !== 1 && g.performance.now() - shownAt < 450) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
     return {
       el, tabs,
       onShow() {
+        shows++;
+        shownAt = g.performance.now();
         g.addEventListener('resize', onResize);
         if (memo.tab !== 'summary') g.setTimeout(onResize, 0);
       },
@@ -42986,9 +43200,11 @@ uniform float uBoatT, uBoatK, uBoatSea;
         g.removeEventListener('resize', onResize);
       },
       onBack() {
+        /* a second press meant to skip the replay or close the ending lands here */
+        if (g.performance.now() - shownAt < 700) return;
         const kind = m.res?.kind;
         const body = m.noContest ? 'Nothing was scored.' : KINDS.includes(kind) ? 'This result is kept.' : kind === 'timetrial' ? 'Your best laps are saved.' : 'This result is not recorded.';
-        UI.confirm({ title: 'Return to the main menu?', body, yes: 'Main menu' }).then(ok => { if (ok) leaveTo('home'); });
+        UI.confirm({ title: 'Return to the main menu?', body, yes: 'Main menu', danger: true }).then(ok => { if (ok) leaveTo('home'); });
       },
       update(dt) {
         if (memo.focusKey) { const k = memo.focusKey; memo.focusKey = null; UI.refocus(k); }
@@ -43056,6 +43272,14 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* ── notices that matter on any screen ── */
   P1.bus.on('storage:warning', w => { if (UI.current) UI.toast(w?.message || 'Progress could not be saved', { type: 'warn', ms: 6000 }); });
   P1.bus.on('input:connected', () => { if (UI.current && UI.current !== 'pause') UI.toast('Controller connected'); });
+  /* A browser only shows a controller once one of its buttons is pressed, so that
+     first press would be lost. On the home screen it also chooses the highlighted
+     item, which keeps the brake two actions away from a fresh launch. */
+  P1.bus.on('input:connected', p => {
+    const pad = g.navigator?.getGamepads?.()?.[p?.index];
+    if (UI.current !== 'home' || pad?.mapping !== 'standard' || !pad.buttons?.[0]?.pressed) return;
+    g.setTimeout(() => { if (UI.current === 'home' && !UI.modalOpen) UI.focused?.click(); }, 0);
+  });
   P1.bus.on('input:disconnected', p => { if (UI.current && UI.current !== 'pause' && p?.wasActive !== false) UI.toast('Controller disconnected', { type: 'warn' }); });
 
   /* ═══════════════════════════ Race modes ═══════════════════════════ */
@@ -44668,7 +44892,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* ═══════════════════════════ Time Trial ════════════════════════════ */
   UI.register('timetrial', () => {
     const saved = settings().timeTrial || {};
-    const st = sane(Object.assign({ classId: 'gp', vehicleId: 'F01', teamId: D.TEAMS[0].id, circuit: 'harbor', time: 'noon', surface: 'dry', paint: 'garage' }, copy(saved)));
+    const st = sane(Object.assign({ classId: 'gp', vehicleId: 'F01', teamId: D.TEAMS[0].id, circuit: 'harbor', time: 'noon', surface: 'dry', paint: 'garage', section: 0 }, copy(saved)));
+    if (![0, 2, 3].includes(st.section)) st.section = 0;
     const save = () => apply({ timeTrial: copy(st) });
     /* best laps and ghosts are kept apart by car, surface, light and driving aids */
     const key = () => recordKey({ circuit: st.circuit, vehicleId: st.vehicleId, surface: st.surface, time: st.time, assists: settings().assists });
@@ -44719,7 +44944,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
         const cfg = P1.session.quickRace({ circuit: st.circuit, classId: st.classId, playerVehicleId: st.vehicleId, playerTeamId: st.teamId, playerNumber: p?.number || 27,
           playerName: p?.name, conditions: conditions(), gridSize: 1, playerGrid: 0, mode: 'timetrial', start: 'flying', laps: 99, assists: copy(settings().assists),
           difficulty: defaultDifficulty(), damage: 'cosmetic', penalties: false, seed: 1 });
-        cfg.timeTrial = { key: key(), vehicleId: st.vehicleId, surface: st.surface, pb: pb ? { time: pb.time, sectors: pb.sectors || null } : null, ghost: chosenGhost() };
+        cfg.section = st.section;          // sector practice: where the first run begins
+        cfg.timeTrial = { key: key(), vehicleId: st.vehicleId, surface: st.surface, pb: pb ? { time: pb.time, sectors: pb.sectors || null } : null,
+          ghost: st.section ? null : chosenGhost() };
         equip(cfg, { paint: st.paint === 'garage' });
         return P1.app.startEvent(cfg, { kind: 'timetrial', returnTo: 'timetrial' });
       });
@@ -44735,6 +44962,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
           pick(form, 'paint', 'Paint', PAINT_OPTIONS, () => st.paint, set(v => { st.paint = v; })),
           pick(form, 'time', 'Time of day', D.TIMES.filter(t => t.hour !== null).map(t => ({ value: t.id, label: t.name })), () => st.time, set(v => { st.time = v; })),
           pick(form, 'surface', 'Track surface', [{ value: 'dry', label: 'Dry' }, { value: 'wet', label: 'Wet' }], () => st.surface, set(v => { st.surface = v; })),
+          pick(form, 'section', 'Practice', [{ value: 0, label: 'Whole lap' }, { value: 2, label: 'Sector 2' }, { value: 3, label: 'Sector 3' }], () => st.section, set(v => { st.section = v; }),
+            { help: 'Start just before a sector and time it on its own. Restart from the pause menu to try it again. Sector 1 opens every lap. The ghost runs only with whole laps.' }),
           pick(form, 'ghost', 'Ghost car', ghostOptions, ghostChoice, set(v => { st.ghost = v; }), { help: 'A see-through car repeating a lap set in the same car, surface, light and aids. It never collides.' }),
         ];
       },
@@ -45377,12 +45606,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     /* one frame of the preview */
     function draw(dt) {
       if (!bay?.R || !bay.canvas.isConnected || !bay.car || !bay.canvas.clientWidth) return;
-      const pads = g.navigator?.getGamepads?.() || [];
-      for (const p of pads) {
-        if (!p?.connected || p.axes.length < 4) continue;
-        const x = Math.abs(p.axes[2]) > 0.2 ? p.axes[2] : 0, y = Math.abs(p.axes[3]) > 0.2 ? p.axes[3] : 0;
-        if (x || y) { view.yaw += x * dt * 2.4; view.pitch = clamp(view.pitch + y * dt * 1.4, -0.03, 1.35); }
-      }
+      const [x, y] = lookStick();
+      if (x || y) { view.yaw += x * dt * 2.4; view.pitch = clamp(view.pitch + y * dt * 1.4, -0.03, 1.35); }
       const car = bay.car, dims = bay.dims;
       const anchor = view.anchor && car.anchors?.[view.anchor];
       const at = view.light === 'track' && bay.track ? bay.track.pose : { x: 0, y: 0, z: 0, h: 0 };
@@ -45624,9 +45849,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const clipDate = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
   /* clips kept from the event just finished */
   function saveHighlights(clips, eventId) {
-    if (!P1.replay?.galleryEntry || !St()?.gallery) return 0;
+    if (!P1.replay?.galleryEntry || !St()?.gallery) return { saved: 0, unstored: 0 };
     const id = eventId ? Cr()?.parseEventId?.(eventId) : null;
-    let saved = 0;
+    let saved = 0, unstored = 0;
     for (const clip of clips || []) {
       const entry = P1.replay.galleryEntry(clip);
       if (!entry) continue;
@@ -45636,9 +45861,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (!r.ok) {
         UI.toast(r.reason === 'gallery-full' ? 'The gallery is full. Delete or export some clips first.' : 'A highlight was too large to keep.', { type: 'warn', ms: 6000 });
         if (r.reason === 'gallery-full') break;
-      } else saved++;
+      } else { saved++; if (r.persisted === false) unstored++; }
     }
-    return saved;
+    return { saved, unstored };      // unstored: held in memory because the browser refused it
   }
   S.saveHighlights = saveHighlights;
 
@@ -45926,6 +46151,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     sim: { get: () => ev?.sim || null, enumerable: true },
     renderer: { get: () => R, enumerable: true },
     results: { get: () => ev?.results || null, enumerable: true },
+    /* what Pause interrupted: 'event' (driving) or 'finish' (the flag and its replay) */
+    pausedFrom: { get: () => (state === 'paused' ? ev?.pausedFrom || null : null), enumerable: true },
   });
   A.features = { wiper: true };
   A.profile = null;
@@ -45936,12 +46163,15 @@ uniform float uBoatT, uBoatK, uBoatSea;
     R?.applySettings(settings);
     P1.input?.configure(settings);
     P1.audio?.configure(settings);
+    if (ev) P1.hud?.camera(viewMode());   // the dashboard layout follows the view
     redraw = true;
   }
   A.applySettings = function (patch) {
     if (patch && typeof patch === 'object') {
       const out = P1.storage?.setSettings?.(patch);
       settings = out?.settings || Object.assign({}, settings, patch);
+      /* a view chosen in Settings during a drive takes over at once */
+      if (ev && !ev.watch && !ev.spectating && CAMERAS.includes(patch.camera)) { ev.camMode = patch.camera; ev.cut = true; }
       applyAll();
     }
     return settings;
@@ -46426,7 +46656,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       else if (action === 'prevClip' || action === 'scrubBack') focusStep(-1);
       else if (action === 'nextClip' || action === 'scrubForward') focusStep(1);
       else if (action === 'skip' && ev.spectating) { showResults(); return; }
-      else if (action === 'skip' || action === 'playPause') { A.pause(); return; }
+      else if (action === 'skip' || action === 'playPause' || action === 'pause') { A.pause(); return; }
     }
   }
   function step(dt) {
@@ -46563,7 +46793,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
       }
       flow.orbit(P1.input.orbit(), dt);
     } else {
-      for (const action of P1.input.actions('replay')) flow.action(action);
+      for (const action of P1.input.actions('replay')) {
+        if (action === 'pause') { A.pause(); return; }
+        flow.action(action);
+      }
     }
   }
   function chooseAfter(name) {
@@ -46580,7 +46813,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     ev.acc = Math.min(ev.acc + dt, MAX_FRAME);
     while (ev.acc >= sim.DT - 1e-9) {
       ev.acc -= sim.DT;
-      if (sim.phase !== 'complete') tick(null);
+      /* a result that is already settled still has pictures to make: the seconds
+         after the line, and the view as the car takes the flag */
+      if (sim.phase !== 'complete' || ev.rec.recording || flow.state === 'flag') tick(null);
     }
     if (windowRecorded()) resolve(4);
     const out = flow.update(dt);
@@ -46747,6 +46982,16 @@ uniform float uBoatT, uBoatK, uBoatSea;
   }
 
   function wire() {
+    /* closing or reloading once the flag is out keeps the result: finish the
+       field now (no frames are drawn after this) and note it for the next visit */
+    g.addEventListener('pagehide', () => {
+      try {
+        if (!ev || !CAREER.has(ev.kind) || ev.recordedFinal || !ev.flow || ev.flow.state === 'waiting') return;
+        const unseen = state !== 'results';
+        finalizeCareer();
+        if (unseen) P1.screens?.noteCutOff?.(ev.results);
+      } catch (err) { console.warn(err); }
+    });
     g.addEventListener('blur', () => A.pause('focus'));
     doc.addEventListener('visibilitychange', () => { if (doc.hidden) A.pause('focus'); });
     P1.bus.on('input:disconnected', p => { if (p?.wasActive !== false) A.pause('disconnect'); });
