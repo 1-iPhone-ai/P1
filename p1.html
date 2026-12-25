@@ -41,6 +41,13 @@
 -->
 <!--
   PROGRESS NOTES (keep current; newest first)
+  · 2026-12-25 v0.6.0  Menus completed: suspend and resume, time trial ghosts, season archive,
+                       career debrief and rewards, changing conditions in practice, graphics and
+                       display settings, photo mode for saved clips. Fixed: the license test and
+                       the driving school passing test could not be finished; a one-weekend event
+                       no longer hands out championship titles. Headless race, load and
+                       walkthrough checks pass; no human playtest. Acceptance testing and the
+                       all-track race and career checks are still running.
   · 2026-12-24 v0.5.0  First playable build: home screen, Race Now, the race, the automatic
                        finish replay, the after-race scene and results are connected, with the
                        menus (intro screens, season rules, conditions preview, paddock) added.
@@ -82,6 +89,7 @@
   · 2026-12-24 v0.1.0  Skeleton, vendor library, core utilities and series data.
 
   VERSION HISTORY
+  · 0.6.0  Menus completed; license and passing tests fixed.
   · 0.5.0  First playable build: app loop, menu gaps, race-to-replay-to-results.
   · 0.4.2  Pit lane clear of scenery; small HUD and setup fixes.
   · 0.4.1  Checklist gap fixes across the built modules.
@@ -341,6 +349,7 @@ h1, h2, h3, h4, p { margin: 0; }
 h3.big { font-size: 1.75em; font-weight: 850; font-style: italic; line-height: 1.1; margin-bottom: 0.35em; }
 .panel p { margin-bottom: 0.45em; }
 .panel h3:not(.big) { font-size: 1.1em; margin: 0.3em 0; }
+.row.locked > * { opacity: 0.55; }
 .panel > .notes { margin-bottom: 0.3em; }
 
 .mode-list { display: flex; flex-direction: column; gap: 0.4em; }
@@ -1002,8 +1011,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function (g) {
   'use strict';
   const P1 = g.P1 = g.P1 || {};
-  P1.VERSION = '0.5.0';
-  P1.REVISION_DATE = '2026-12-24';
+  P1.VERSION = '0.6.0';
+  P1.REVISION_DATE = '2026-12-25';
 
   /* ── Event bus ── */
   P1.createBus = function () {
@@ -9694,6 +9703,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         isPlayer: false, grid: i, ai: Object.assign({}, d.skill), compound: null, setup: null,
       });
     }
+    /* A driving test's car to overtake is there to be passed: the same model,
+       driven steadily and without defending. */
+    if (opts.mode === 'school') {
+      for (const e of entrants) {
+        if (!e.isPlayer) Object.assign(e, { vehicleId: (pick || cars[0]).id, ai: Object.assign(e.ai, { pace: 0, braking: 0.2, aggression: 0.1, defense: 0 }) });
+      }
+    }
     const difficulty = opts.difficulty || 'club';
     return {
       id: opts.id || `quick-${circuit}-${seed}`, seed, mode: opts.mode || (watch ? 'watch' : 'race'), circuit, classId,
@@ -9839,7 +9855,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           e.rail = { mode: 'roll', s, d, d0: d, vf, v: vf, dist: 0, stage: '' };
         } else if (start === 'flying') {
           /* school scenarios are scripted: the grid slot sets who is ahead */
-          const s = mod(-(140 + (mode === 'school' ? e.grid - 1 : e.seedOrder) * 45), L);
+          const s = mod(-(140 + (mode === 'school' ? (e.grid - 1) * 25 : e.seedOrder * 45)), L);
           const d = T.line.d[T.idx(s)];
           Ph.place(car, T, s, d, min(55, R.refSpeed(T)[T.idx(s)] * 0.85));
           if (mode === 'quali' || mode === 'timetrial') car.ghost = true;
@@ -12421,7 +12437,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       else if (out.playerCanWin) out.playerLine = `You are ${leader.points - me.points} points behind ${leader.name} with ${maxRemaining} still available.`;
       else out.playerLine = 'You can no longer win this title.';
     } else if (me && table.races) {
-      out.playerLine = me === leader ? 'You are the champion.' : `You finished ${ordinal(me.pos)} in the championship.`;
+      /* a title settled early leaves the player's own place still open */
+      out.playerLine = me === leader ? 'You are the champion.' : `You ${remaining.length ? 'are' : 'finished'} ${ordinal(me.pos)} in the championship.`;
     }
     return out;
   };
@@ -13422,11 +13439,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     });
     const className = career.kind === 'championship' ? 'Championship' : D.CLASSES[classId].name;
     const trophies = [];
-    if (champion.isPlayer) {
+    if (champion.isPlayer && !career.oneOff) {
       trophies.push(award(career, `title:${classId}:${career.season}`, `${className} drivers' title`, round));
       if (career.kind === 'career') trophies.push(award(career, 'livery:champion', 'Champion gold livery', round));
     }
-    if (teamChampion.teamId === career.player.teamId) trophies.push(award(career, `team-title:${classId}:${career.season}`, `${className} teams' title with ${teamName(teamChampion.teamId)}`, round));
+    if (teamChampion.teamId === career.player.teamId && !career.oneOff) trophies.push(award(career, `team-title:${classId}:${career.season}`, `${className} teams' title with ${teamName(teamChampion.teamId)}`, round));
     if (career.kind === 'career') trophies.push(award(career, `chapter:${classId}`, `${className} season completed`, round));
     const progress = C.contractProgress(career);
     let contract = null;
@@ -13522,7 +13539,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       podium: podium ? `${ordinal(facts.pos)} on the podium` : '', 'pit-return': 'Back in the pit lane',
     }[kind];
     let quote;
-    if (kind === 'title') quote = `You did it. You are the ${cls} champion!`;
+    if (kind === 'title') quote = `You did it. You are the ${career.kind === 'championship' ? '' : `${cls} `}champion!`;
     else if (kind === 'first-win') quote = 'Your first win! Enjoy every meter of the slow lap.';
     else if (kind === 'first-podium') quote = 'Your first podium! The whole crew is heading over.';
     else if (kind === 'win') quote = facts.net >= 3 ? `From ${ordinal(facts.grid)} to the win. Outstanding.` : 'That is a win. Superb work.';
@@ -13599,7 +13616,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     updateRivals(career, facts, field);
     recordBestLap(career, round, me, facts.stats, type);
     const reputationChange = updateReputation(career, facts, objective, me);
-    if (facts.finished && type === 'race') {
+    if (facts.finished && type === 'race' && !career.oneOff) {
       if (facts.pos <= 3) give('first-podium', 'First podium');
       if (facts.pos === 1) give('first-win', 'First win');
       if (me.pts) give('first-points', 'First championship points');
@@ -13667,14 +13684,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const scen = C.scenarios(career, classId);
     const championId = chapter ? chapter.champion : scen.champion;
     const celebrateKey = `s${career.season}:${classId}`;
-    if (championId && !career.celebrated[celebrateKey]) {
+    /* a race weekend is one event: winning it is a win, not a title */
+    if (championId && !career.oneOff && !career.celebrated[celebrateKey]) {
       career.celebrated[celebrateKey] = championId;
       titleClinched = { classId, driverId: championId, name: driverName(career, championId), isPlayer: championId === PLAYER, early: !chapter };
     }
     const progress = chapter ? chapter.contract : C.contractProgress(career);
     const earned = [...unlocked, ...(chapter?.trophies || [])];
     report.ceremony = ceremonyFor(career, { round, facts, field, me, objective, progress, unlocked: earned, titleClinched });
-    report.title = { lines: scen.lines.slice(0, 4).map(l => String(l).slice(0, 300)), playerLine: scen.playerLine ? String(scen.playerLine).slice(0, 300) : null };
+    report.title = career.oneOff ? { lines: [], playerLine: null }
+      : { lines: scen.lines.slice(0, 4).map(l => String(l).slice(0, 300)), playerLine: scen.playerLine ? String(scen.playerLine).slice(0, 300) : null };
     report.reference = lapNote?.recorded ? { classId: lapNote.classId, time: lapNote.time } : null;
     if (chapter && !career.seasonComplete && career.kind === 'career') {
       openOffers(career, currentRound(career).classId, career.player.teamId);
@@ -14000,7 +14019,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   /* opts: {format, kind:'championship', calendar:[{circuit,sprint,laps,…}],
      classId, teamId, seed, difficulty, allowRain, allowSnow, gridSize,
-     damage, reliability, skipLicense}. */
+     damage, reliability, skipLicense, oneOff (a single race weekend: no titles)}. */
   C.create = function (profile, opts = {}) {
     profile = profile || {};
     const kind = opts.kind === 'championship' ? 'championship' : 'career';
@@ -14034,6 +14053,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       path: 'driver', aiDevelopment: {},
       trophies: [], unlocks: [], comparison: {}, bestLaps: {}, highlight: null,
       continuationUnlocked: false, retired: false,
+      oneOff: kind === 'championship' && !!opts.oneOff,
       prefs: {
         allowRain: !!opts.allowRain, allowSnow: !!opts.allowSnow,
         difficulty: DIFFICULTIES.includes(opts.difficulty) ? opts.difficulty : 'club',
@@ -16984,8 +17004,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return Number.isFinite(value) ? clamp01(value) : fallback;
   }
   /* Settings (all optional, over the preset): graphics.shadows / mirrors /
-     reflections ('off','low','medium','high'), headlights (0-8), antialias,
-     renderScale (0.4-1.5), bloom and motionBlur ('off','low','medium','high'). */
+     reflections ('off','low','medium','high'), headlights (0-8), antialias
+     (true/false or 'on'/'off'), renderScale (0.4-1.5), bloom and motionBlur
+     ('off','low','medium','high'). 'preset', -1 headlights or a render scale
+     of 0 follow the preset (a saved value cannot be removed, only replaced). */
   function qualityFrom(settings) {
     const gfx = (settings && settings.graphics) || {};
     const q = Object.assign({}, QUALITY[gfx.preset] || QUALITY.balanced);
@@ -16994,13 +17016,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     else if (sh[gfx.shadows] !== undefined) q.shadow = sh[gfx.shadows];
     const mw = { off: 0, low: 320, medium: 480, high: 960 };
     if (mw[gfx.mirrors] !== undefined) q.mirrorWidth = mw[gfx.mirrors];
-    if (Number.isFinite(gfx.headlights)) q.headlights = clamp(gfx.headlights | 0, 0, 8);
+    if (Number.isFinite(gfx.headlights) && gfx.headlights >= 0) q.headlights = clamp(gfx.headlights | 0, 0, 8);
     if (gfx.reflections === 'off' || gfx.reflections === false) Object.assign(q, { reflections: false, probe: false, planar: 0 });
     else if (gfx.reflections === 'low') Object.assign(q, { reflections: true, probe: false, planar: 0 });
     else if (gfx.reflections === 'medium') Object.assign(q, { reflections: true, probe: true, probeEvery: 4, planar: 0 });
     else if (gfx.reflections === 'high') Object.assign(q, { reflections: true, probe: true, probeEvery: q.probeEvery || 2, planar: q.planar || 0.4 });
-    if (typeof gfx.antialias === 'boolean') q.antialias = gfx.antialias;
-    if (Number.isFinite(gfx.renderScale)) q.scale = clamp(gfx.renderScale, 0.4, 1.5);
+    if (gfx.antialias === true || gfx.antialias === 'on') q.antialias = true;
+    else if (gfx.antialias === false || gfx.antialias === 'off') q.antialias = false;
+    if (Number.isFinite(gfx.renderScale) && gfx.renderScale > 0) q.scale = clamp(gfx.renderScale, 0.4, 1.5);
     q.bloom = effect(gfx.bloom, q.bloom, 0.5, { low: 0.3, medium: 0.55, high: 0.9 });
     q.motionBlur = effect(gfx.motionBlur, 0, 0.6, { low: 0.35, medium: 0.6, high: 1 });
     return q;
@@ -18248,7 +18271,7 @@ void main() {
     function pixelRatio() {
       const dpr = g.devicePixelRatio || 1;
       const gfx = cfg.graphics || {};
-      const scale = gfx.autoScale === false ? (Number.isFinite(gfx.renderScale) ? clamp(gfx.renderScale, 0.4, 1.5) : Q.scale) : autoScale;
+      const scale = gfx.autoScale === false ? (Number.isFinite(gfx.renderScale) && gfx.renderScale > 0 ? clamp(gfx.renderScale, 0.4, 1.5) : Q.scale) : autoScale;
       return Math.max(0.35, Math.min(dpr, Q.maxPixelRatio) * scale);
     }
     function resize(force) {
@@ -18621,7 +18644,58 @@ void main() {
       if (model) model.group.visible = true;
       rec.shown = model;
     }
+    /* ═══ time-trial ghost ═══ a see-through copy of the car that set the lap,
+       drawn from view.ghost {s, d, vehicleId, lift}. It is only a picture: the
+       simulation never sees it, so it cannot collide. */
+    const ghost = { vid: null, model: null, root: null, depth: null, colour: null, at: {}, fore: {}, aft: {} };
+    function disposeGhost() {
+      if (ghost.root) scene.remove(ghost.root);
+      try { if (ghost.model && ghost.model.dispose) ghost.model.dispose(); } catch (err) { console.warn(err); }
+      if (ghost.depth) { ghost.depth.dispose(); ghost.colour.dispose(); }
+      Object.assign(ghost, { vid: null, model: null, root: null, depth: null, colour: null });
+    }
+    function buildGhost(vid) {
+      disposeGhost();
+      ghost.vid = vid;
+      if (!P1.cars || !P1.cars.create) return;
+      try {
+        const model = P1.cars.create(vid, { number: 1 }, { detail: 1, garage: false });
+        /* depth first, then one tint over the nearest surfaces only */
+        ghost.depth = new THREE.MeshBasicMaterial({ colorWrite: false });
+        ghost.colour = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.3, depthWrite: false });
+        const meshes = [];
+        model.group.traverse(o => { if (o.isMesh) meshes.push(o); });
+        for (const o of meshes) {
+          const twin = o.isInstancedMesh ? null : new THREE.Mesh(o.geometry, ghost.colour);
+          o.material = ghost.depth;
+          o.castShadow = o.receiveShadow = false;
+          o.renderOrder = 20;
+          if (twin) { twin.renderOrder = 21; o.add(twin); }
+        }
+        ghost.model = model;
+        ghost.root = new THREE.Group();
+        ghost.root.add(model.group);
+        model.group.visible = true;
+        scene.add(ghost.root);
+      } catch (err) { console.warn('ghost car failed', err); ghost.model = null; }
+    }
+    function placeGhost(view) {
+      const g = view.ghost;
+      if (g && ghost.vid !== g.vehicleId) buildGhost(g.vehicleId);
+      if (!ghost.root) return;
+      ghost.root.visible = !!g && rig.mode !== 'garage';
+      if (!ghost.root.visible) return;
+      const T = ev.track;
+      const at = T.toWorld(g.s, g.d, ghost.at), fore = T.toWorld(g.s + 2, g.d, ghost.fore), aft = T.toWorld(g.s - 2, g.d, ghost.aft);
+      ghost.root.position.set(at.x, at.y + (g.lift || 0), at.z);
+      ghost.root.rotation.set(-Math.atan2(fore.y - aft.y, 4), Math.atan2(fore.x - aft.x, fore.z - aft.z), 0, 'YXZ');
+      /* fade out close to the eye, so it never blocks the view */
+      const near = Math.hypot(at.x - camera.position.x, at.z - camera.position.z);
+      ghost.colour.opacity = clamp((near - 3) / 30, 0.06, 0.34);
+    }
+
     function disposeCars() {
+      disposeGhost();
       if (ev && ev.field) { ev.field.dispose(); ev.field = null; }
       for (const rec of carTable.values()) {
         for (const m of rec.models) {
@@ -20173,6 +20247,7 @@ void main() {
       const mode = cam.mode || 'near';
       placeCars(view, dt, mode, focus, !!cam.lookBack);
       const car = updateCamera(view, cam, dt);
+      placeGhost(view);
       sky.position.copy(camera.position);
       rig.inTunnel = car && ev.track.inTunnel(Number.isFinite(camProjectS()) ? camProjectS() : car.s) ? 1 : 0;
       carLighting(view);
@@ -33615,7 +33690,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
                                debris, marbles }
 
    Settings read: reducedMotion, reducedFlash, graphics.particles (false:
-   no falling weather, spray, smoke or dust). Env read: rain, snow, wetness,
+   no falling weather, spray, smoke or dust), graphics.precipitation and
+   graphics.preset (drop count only). Env read: rain, snow, wetness,
    windX, windZ, waterAt, snowAt, droplets, visualOnly.                     */
 (function (g) {
   'use strict';
@@ -34087,7 +34163,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         const room = half - 0.12 - side * line - 1.7;
         if (room < 0.25) continue;
         const d = side * (half - 0.12 - room * rng.next() * rng.next());
-        spots.push({ s, d, size: 0.016 + rng.next() * rng.next() * 0.04, turn: rng.next() * TAU, shade: rng.next(), order: rng.next() });
+        spots.push({ s, d, size: 0.01 + rng.next() * rng.next() * 0.022, turn: rng.next() * TAU, shade: rng.next(), order: rng.next() });
       }
     }
     if (!spots.length) return null;
@@ -34101,10 +34177,11 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
     spots.forEach((r, i) => {
       const P = T.toWorld(r.s, r.d, {});
-      p.set(P.x, T.heightAt(r.s, r.d) + r.size * 0.35, P.z);
+      p.set(P.x, T.heightAt(r.s, r.d) + r.size * 0.2, P.z);
       q.setFromAxisAngle(up, r.turn);
-      mesh.setMatrixAt(i, m.compose(p, q, size.set(r.size * 1.5, r.size * 0.7, r.size)));
-      const v = 0.008 + 0.016 * r.shade;
+      mesh.setMatrixAt(i, m.compose(p, q, size.set(r.size * 1.5, r.size * 0.45, r.size)));
+      /* crumbs a shade darker than the road: from a low camera black ones look like flecks */
+      const v = 0.022 + 0.026 * r.shade;
       mesh.setColorAt(i, tint.setRGB(v, v, v * 1.05));
     });
     mesh.userData.total = spots.length;
@@ -34445,6 +34522,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     }
   }
 
+  /* graphics.precipitation: a share of the drop count ('preset' or unset follows the quality preset) */
+  const PRECIPITATION = { low: 0.4, medium: 0.7, high: 1 };
+
   /* ── weather round the camera ── */
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpV = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
   function weather(F, view, env, dt, inCar, calm) {
@@ -34499,7 +34579,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       }
       if (flake) { u.uColor.value.setRGB(0.86 * light, 0.9 * light, 0.97 * light); u.uAlpha.value = 0.92; }
       else { u.uColor.value.setRGB(0.62 * light, 0.7 * light, 0.82 * light); u.uAlpha.value = 0.46 + 0.26 * amount; u.uSize.value = 0.012 + 0.008 * amount; }
-      field.geo.instanceCount = Math.round(field.max * clamp01(0.18 + amount * 0.95));
+      field.geo.instanceCount = Math.round(field.max * clamp01(0.18 + amount * 0.95) * F.density);
       field.mesh.visible = true;
     }
   }
@@ -34726,7 +34806,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         drops: { amount: 0, stroke: 0, flow: 0, pass: screenMat.uniforms.uPass.value, screenMat, visor, mesh: null, model: null },
         roofs: roofList(ctx.track),
         specs: new Map(), cars: new Map(), seen: new Map(), rockets: [], shower: null, showerAcc: 0, over: false,
-        lastT: null, now: 0, time: 0, particles: true, posed: null, pick: new Array(8), pickD: new Float64Array(8), inCar: { car: null, open: false, driving: false }, lastCam: new THREE.Vector3(), camVel: new THREE.Vector3(), dir: new THREE.Vector3(), hasCam: false, frame: {},
+        lastT: null, now: 0, time: 0, particles: true, density: 1, posed: null, pick: new Array(8), pickD: new Float64Array(8), inCar: { car: null, open: false, driving: false }, lastCam: new THREE.Vector3(), camVel: new THREE.Vector3(), dir: new THREE.Vector3(), hasCam: false, frame: {},
       };
       S.clearAt = -1e9;
     },
@@ -34754,6 +34834,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
          smoke or dust. Marks, contact sparks and drops on glass stay        */
       const gfx = (ctx.settings && ctx.settings.graphics) || {};
       F.particles = gfx.particles !== false;
+      /* how thick the falling rain and snow look; the weather itself is unchanged */
+      F.density = PRECIPITATION[gfx.precipitation] ?? (gfx.preset === 'low' ? 0.55 : 1);
       if (F.puffs.off === F.particles) { F.puffs.off = !F.particles; if (F.puffs.off) F.puffs.clear(); }
 
       /* the car the camera is sitting in, if any. Onboard cameras have a very
@@ -35588,7 +35670,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (w.kind === 'finish') {
         const crossing = finishes.get(w.eid), rival = rivalOf(w.eid);
         const r = sim.phase === 'complete' ? sim.classification().find(x => x.eid === w.eid) : null;
-        return { kind: 'finish', title: 'Finish', caption: `${nameOf(w.eid)} takes the flag`, focus: w.eid, other: rival ? rival.eid : null,
+        /* a driver with no profile is called "You", which takes its own verb */
+        const caption = w.eid === player && sim.entries[w.eid]?.info.name === 'You' ? 'You take the flag' : `${nameOf(w.eid)} takes the flag`;
+        return { kind: 'finish', title: 'Finish', caption, focus: w.eid, other: rival ? rival.eid : null,
           crossing: crossing ? Object.assign({}, crossing) : null, rival, moment: w.tCross,
           result: r ? { pos: r.pos, classPos: r.classPos, onTrackPos: r.onTrackPos, status: r.status } : null };
       }
@@ -37233,6 +37317,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* metres along the lap from `from` forward to `to` */
   const forward = (from, to, L) => M.mod(to - from, L);
   const known = v => v !== '' && v !== '—' && !!v;
+  const KEY_CARD = [['throttle', 'Throttle'], ['brake', 'Brake'], ['steer', 'Steer'], ['camera', 'Camera'], ['pause', 'Pause']];
 
   /* a small original badge per team: its two colours in its livery pattern */
   const BADGE_ART = {
@@ -37279,6 +37364,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
 .h-guide span { display: block; font-size: 0.82em; color: var(--ink-dim); }
 .h-hint { font-size: 0.8em; padding: 0.18em 0.8em; border-radius: 0.3em; background: rgba(14, 16, 20, 0.86); color: var(--ink-dim); text-align: center; max-width: 100%; }
 .h-hint b { color: var(--ink); }
+.h-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 0.9em; padding: 0.35em 0.8em; font-size: 0.82em; max-width: 100%; }
+.h-keys span { white-space: nowrap; color: var(--ink-dim); }
+.h-keys b { display: inline-block; min-width: 1.4em; margin-right: 0.35em; padding: 0 0.35em; border: 1px solid rgba(255, 244, 228, 0.45); border-radius: 0.25em; color: var(--ink); text-align: center; font-weight: 800; }
+.h-keys small { flex-basis: 100%; text-align: center; color: var(--ink-dim); }
 .h-trow.tb { grid-template-columns: 1.6em 1.05em 1.5em 2.6em minmax(0, 1fr) 0.9em; column-gap: 0.32em; }
 .h-trow .tm { display: flex; }
 .h-trow .tm svg { width: 1.05em; height: 1.05em; display: block; }
@@ -37407,7 +37496,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
     ui.guide = h('div.h-guide.card.off', ui.guideTitle, ui.guideText);
     ui.hintHead = h('b'); ui.hintText = h('span');
     ui.hint = h('div.h-hint.off', ui.hintHead, ui.hintText);
-    ui.top = h('div.h-top', ui.flag, ui.order, h('div.h-lights', ui.gantry, ui.count, ui.hint), ui.hazard, ui.guide,
+    ui.keyRows = KEY_CARD.map(([action, name]) => { const key = h('b'); return { action, key, row: h('span', key, name) }; });
+    ui.keyNote = h('small');
+    ui.keys = h('div.h-keys.card.off', { role: 'status' }, ui.keyRows.map(r => r.row), ui.keyNote);
+    ui.top = h('div.h-top', ui.flag, ui.order, h('div.h-lights', ui.gantry, ui.count, ui.hint), ui.keys, ui.hazard, ui.guide,
       ui.banner, ui.penalty, ui.wrong, ui.school);
     hud.append(ui.top);
 
@@ -37519,6 +37611,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       fuelAtLap: null, fuelPerLap: null, fuelLapNo: null,
       capSig: '', damageSig: '', damageOpen: null,
       pit: { open: false, idx: 0, plan: null, idle: 0, note: '' },
+      keysT: 0, keysAt: null,
       mapKey: '', mapBase: null, mapProj: null,
       summary: null, pb: null, lesson: null,
       flagNote: null, zones: null, hazards: new Map(), flat: [0, 0, 0, 0], telT: 0, telShown: false,
@@ -37534,6 +37627,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
   };
   Object.defineProperty(H, 'visible', { get: () => visible, enumerable: true });
 
+  /* the app asks for the key card at the start of a driver's first races */
+  let keysWanted = false;
+  H.controlsCard = on => { keysWanted = !!on; if (s) s.keysT = 0; };
   /* the app reports the view in use, which differs from the setting once the player cycles cameras */
   H.camera = mode => { if (ui) ui.camMode = mode || null; };
 
@@ -37588,7 +37684,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   };
   const running = e => e && (e.status === 'running' || e.status === 'grid' || e.status === undefined);
   /* time trials and school tests run for as long as they take, whatever lap limit the session carries */
-  const isLapRace = cfg => cfg && !cfg.minutes && cfg.laps > 0 && cfg.mode !== 'timetrial' && cfg.mode !== 'school';
+  const isLapRace = cfg => cfg && !cfg.minutes && cfg.laps > 0 && cfg.mode !== 'timetrial' && !(cfg.mode === 'school' && cfg.school);
 
   /* ══════════════════════════ update ══════════════════════════ */
   H.update = function (sim, view, dt = 1 / 60, settings) {
@@ -37663,7 +37759,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const TELEMETRY_MODES = new Set(['practice', 'timetrial', 'school']);
   function telemetry(sim, car, set, dt) {
     const t = ui.tel, chosen = set.hudBlocks?.telemetry;
-    const on = (chosen ?? TELEMETRY_MODES.has(sim.cfg?.mode)) && set.hud !== 'minimal' && !(ui.pitLeft && s.pitShown) && !!car.wheels;
+    /* on, off, or unset ('auto'): shown where it helps learning and set-up */
+    const wanted = chosen === true || chosen === 'on' ? true : chosen === false || chosen === 'off' ? false : TELEMETRY_MODES.has(sim.cfg?.mode);
+    const on = wanted && set.hud !== 'minimal' && !(ui.pitLeft && s.pitShown) && !!car.wheels;
     show(t.box, on);
     if (on !== s.telShown) { s.telShown = on; s.layoutT = 0; }
     if (!on) return;
@@ -37871,6 +37969,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     hazard(sim, view, entry, car);
     formationGuide(sim, entry, car);
     launchHint(sim, entry, car, cfg);
+    controlsCard(sim, entry, car);
     banners(sim, entry, cfg, lapRace, dt);
     penalties(entry, dt);
     wrongWay(sim, entry, car, dt);
@@ -38277,6 +38376,24 @@ uniform float uBoatT, uBoatK, uBoatSea;
     }
     text(ui.guideTitle, title);
     text(ui.guideText, detail);
+  }
+
+  /* the driving keys for a new driver: up on the grid, gone after a few seconds at the wheel */
+  function controlsCard(sim, entry, car) {
+    /* the clock runs only once the car is theirs: not on the grid or behind the
+       lights. It is the session's clock, so a slow machine gets the same time */
+    const passed = Math.max(0, Math.min(0.5, sim.time - (s.keysAt ?? sim.time)));
+    s.keysAt = sim.time;
+    if (keysWanted && sim.phase === 'racing' && !countingDown(sim) && Math.abs(car.speed ?? 0) > 5) s.keysT += passed;
+    const on = keysWanted && s.keysT < 6 && entry.isPlayer !== false && running(entry) && sim.cfg.mode !== 'watch';
+    show(ui.keys, on);
+    if (!on) return;
+    for (const r of ui.keyRows) {
+      const name = label(r.action, 'drive');
+      text(r.key, known(name) ? name : '—');
+    }
+    text(ui.keyNote, P1.input?.device === 'keyboard' ? 'Arrow keys work the pit menu.' : '');
+    show(ui.keyNote, P1.input?.device === 'keyboard');
   }
 
   /* before a standing start: how the clutch works for this driver */
@@ -38973,7 +39090,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const first = !s.pb;
     s.pb = { time: lap.time, sectors: Array.isArray(lap.sectors) ? lap.sectors.slice(0, 3) : null };
     banner(first ? 'First timed lap' : 'Personal best', F.time(lap.time), 3);
-    P1.bus.emit('record:lap', { key: tt.key, vehicleId: tt.vehicleId, circuit: sim.cfg.circuit, time: lap.time, sectors: s.pb.sectors });
+    /* the lap's trace (recorded just before, in the same frame) makes it a ghost */
+    const trace = own.eventId === sim.cfg.id ? own.laps.find(l => Math.abs(l.time - lap.time) < 1e-6)?.trace || null : null;
+    P1.bus.emit('record:lap', { key: tt.key, vehicleId: tt.vehicleId, circuit: sim.cfg.circuit, time: lap.time, sectors: s.pb.sectors, trace });
   }
 
   /* ═════════════════════════ Lap recording ═════════════════════════ */
@@ -38989,7 +39108,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const id = sim.cfg?.id;
     if (rec?.sim !== sim || rec.id !== id) {
       rec = { sim, id, on: sim.cfg?.mode !== 'watch' && sim.player !== null && sim.player !== undefined,
-        compare: P1.career?.parseEventId?.(id)?.type === 'comparison', got: false, laps: 0, samples: [] };
+        compare: P1.career?.parseEventId?.(id)?.type === 'comparison' || !!sim.cfg?.keepCleanLap, got: false, laps: 0, samples: [] };
       own = { eventId: id, laps: [] };
     }
     if (!rec.on) return;
@@ -39443,6 +39562,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const mph = () => settings().units === 'mph';
   const speedText = kmh => `${Math.round(mph() ? kmh * 0.621371 : kmh)} ${F.speedUnit(settings().units)}`;
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  /* progress toward a team target; once well past it, "7 of 5" says nothing */
+  const tally = k => (k.value > k.target ? 'met' : `${k.value} of ${k.target}${k.met ? ', met' : ''}`);
   const header = (title, ...side) => h('header.hdr', h('h1', title), side);
   const footer = (...items) => h('footer.ftr', items);
   const spacer = () => h('span.spacer');
@@ -39589,12 +39710,18 @@ uniform float uBoatT, uBoatK, uBoatSea;
     r.status === 'running' || r.status === 'grid' ? { status: 'finished' } : null));
   function commitPending(p) {
     if (!p?.pendingResult || !Cr()) return null;
+    const held = p.pendingResult;
     let r = Cr().commitPending(p);
     if (r?.reason === 'provisional' && p.pendingResult) {
       p.pendingResult.classification = settled(p.pendingResult.classification);
       r = Cr().commitPending(p);
     }
     saveDriver();
+    /* a result still waiting here was cut off by a closed tab or a reload: say what was saved */
+    if (r?.applied) {
+      const me = held.classification?.find(x => x.isPlayer || x.driverId === 'player');
+      UI.toast(me?.pos ? `Your last race was cut off. The result is recorded: P${me.pos}.` : 'Your last race was cut off. The result is recorded.', { ms: 8000 });
+    }
     return r;
   }
   /* Career, championship and weekend results: applies the classification if
@@ -39672,6 +39799,26 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const specList = pairs => h('div.spec', pairs.filter(Boolean).map(([k, v]) => h('div', h('span', k), h('b', v))));
   const noteList = pairs => h('div.notes', pairs.filter(x => x && x[1]).map(([k, v, c]) => h('div', h('i', k), h('span' + (c ? '.' + c : ''), v))));
   const panel = (title, ...children) => h('div.panel', title ? h('h2', title) : null, children);
+  /* what a career report adds to the figures: the championship picture and,
+     where the round set a task, what was measured */
+  function reportExtras(r) {
+    const out = [];
+    const title = r?.title, lines = [title?.playerLine, ...(title?.lines || [])].filter(Boolean);
+    if (lines.length) out.push(h('h3', 'Championship picture'), ...lines.slice(0, 4).map(t => h('p.small', plain(t))));
+    let debrief = [];
+    try { debrief = Cr()?.debriefLines?.(r, { units: settings().units }) || []; } catch (err) { console.warn(err); }
+    if (debrief.length) out.push(h('h3', 'Debrief'), noteList(debrief.map(([k, v]) => [k, plain(v)])));
+    return out;
+  }
+  /* lets arrows and a controller scroll a long panel of text, line by line */
+  function walkable(panelEl, key) {
+    panelEl.querySelectorAll('p, .notes > div').forEach((el, i) => {
+      el.setAttribute('data-f', '');
+      el.setAttribute('tabindex', '-1');
+      el.setAttribute('data-key', `${key}:${i}`);
+    });
+    return panelEl;
+  }
   function paintMap(canvas, T, opts = {}) {
     const w = canvas.clientWidth, ht = canvas.clientHeight;
     if (!w || !ht || !T) return;
@@ -39844,6 +39991,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const x = weight(customSkill()), [a, b] = x < marks[1][0] ? [marks[0], marks[1]] : [marks[1], marks[2]];
     return a[1] + (b[1] - a[1]) * (x - a[0]) / Math.max(1e-6, b[0] - a[0]);
   }
+  /* the key a time-trial best lap is kept under */
+  const recordKey = o => (St()?.recordKey ? St().recordKey(o) : `tt:${o.circuit}:${o.vehicleId}:${o.surface || 'dry'}`);
   /* your quickest dry clean lap for this car on each circuit, from every mode */
   function cleanLaps(vehicleId) {
     const p = loadLatest(), best = {}, cls = D.vehicle(vehicleId)?.cls;
@@ -39892,7 +40041,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* keeps the best dry clean lap from any finished event, for the preview above */
   function rememberLap(res) {
     const cfg = res?.cfg, me = cfg?.entrants?.find(e => e.isPlayer), c = cfg?.conditions || {};
-    if (!me || cfg.mode === 'watch' || cfg.mode === 'school' || cfg.timeTrial) return;   // time trial keeps its own records
+    if (!me || cfg.mode === 'watch' || cfg.school || cfg.timeTrial || res.modified) return;   // time trial keeps its own records
     const wet = id => { const w = D.WEATHERS.find(x => x.id === id); return !!w && (w.rain > 0 || w.snow > 0); };
     if ((c.surface || 'dry') !== 'dry' || wet(c.weather) || (c.change?.phases || []).some(p => wet(p.weather)) || c.change?.mode === 'random') return;
     const best = (res.report?.laps || []).reduce((a, l) => (l.valid !== false && !l.pit && l.time > 0 && l.time < a ? l.time : a), Infinity);
@@ -40108,11 +40257,12 @@ uniform float uBoatT, uBoatK, uBoatSea;
   S.raceNow = function () {
     const set = settings();
     const mine = set.raceNowUseMyConditions && set.raceSetup?.conditions;
-    /* built here when a choice the app's own Race Now would not apply is in force */
+    /* built here when a choice the app's own Race Now would not apply is in force,
+       or there is a driver whose paint, helmet and setup should be on the car */
     const opposed = set.difficulty === 'custom' || ['calm', 'assertive'].includes(set.aggression);
-    if ((mine || opposed) && P1.session?.quickRace && P1.app?.startEvent) {
+    const me = who();
+    if ((mine || opposed || me) && P1.session?.quickRace && P1.app?.startEvent) {
       /* the race the app's own Race Now would make, with those choices added */
-      const me = who();
       return launch(() => P1.app.startEvent(S.opposition(equip(P1.session.quickRace(Object.assign({
         assists: copy(set.assists), difficulty: set.difficulty, damage: set.damage || 'cosmetic', seed: newSeed(), playerName: me?.name, playerNumber: me?.number,
       }, mine ? { conditions: Object.assign(D.DEFAULT_CONDITIONS(), copy(mine), { change: { mode: 'fixed', phases: [], seed: 1 } }) } : null)))), { kind: 'raceNow' }));
@@ -40714,6 +40864,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
   UI.register('racesetup', params => {
     const st = loadSetup();
     if (params.tab) st.tab = params.tab;
+    if (params.preset) {
+      Object.assign(st, params.preset);
+      if (D.vehicle(st.vehicleId)?.cls !== st.classId) st.vehicleId = D.vehicleList(st.classId)[0].id;
+    }
     const rows = h('div.rows.scroll.grow', { role: 'group' });
     const preview = h('div.panel.preview.grow.scroll');
     const summary = h('div.summary');
@@ -41196,18 +41350,33 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const pChoice = (path, text, options, help, extra = {}) => UI.choice(Object.assign({ key: path, label: text, help, options, get: () => getPath(path), set: v => setPath(path, v) }, extra));
   const pRange = (path, text, min, max, step, format, help, extra = {}) => UI.range(Object.assign({ key: path, label: text, help, min, max, step, format, get: () => +getPath(path), set: v => setPath(path, v) }, extra));
   const percent = v => Math.round(v * 100) + '%';
+  /* one graphics effect that may override the quality preset */
+  const EFFECT_LEVELS = [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
+  function gfxChoice(key, text, levels, help, fallback = 'preset') {
+    const options = [...(fallback === 'preset' ? [['preset', 'From quality']] : []), ...levels].map(([value, label]) => ({ value, label }));
+    return UI.choice({ key: 'graphics.' + key, label: text, help, options,
+      get: () => { const v = settings().graphics?.[key]; return v === undefined || v === null || !options.some(o => o.value === v) ? fallback : v; },
+      set: v => apply({ graphics: { [key]: v } }) });
+  }
+  const HUD_BLOCKS = [
+    ['tower', 'Position tower', 'The running order on the left.'], ['map', 'Track map', 'The map with every car.'],
+    ['gaps', 'Gaps to rivals', 'Time to the car ahead and behind.'], ['tyres', 'Tire panel', 'Compound, wear and temperature.'],
+    ['fuel', 'Fuel and energy', 'Fuel on board and hybrid charge.'], ['speed', 'Speed and gear', 'The speed, gear and shift lights.'],
+  ];
   const metres = v => (v === 0 ? 'Standard' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)} cm`);
 
   const SETTINGS_TABS = [
-    { id: 'driving', label: 'Driving', keys: ['units', 'difficulty', 'customDifficulty', 'aggression', 'assists'], about: 'Aids and opposition. Changes apply to Race Now and to your next event. Career and championship keep their own difficulty, in Season rules.' },
-    { id: 'camera', label: 'Camera', keys: ['camera', 'fov', 'seatHeight', 'seatFore', 'horizonLock', 'lookSpeed', 'haloVisible'], about: 'How you see the road. You can also switch view while driving.' },
-    { id: 'display', label: 'HUD and access', keys: ['hud', 'hudScale', 'pitSide', 'uiScale', 'captions', 'colorAssist', 'highContrastBoards', 'reducedMotion', 'reducedFlash'], about: 'Readability, color and motion comfort.' },
+    { id: 'driving', label: 'Driving', keys: ['units', 'controlsCard', 'controlsShown', 'difficulty', 'customDifficulty', 'aggression', 'assists'], about: 'Aids and opposition. Changes apply to Race Now and to your next event. Career and championship keep their own difficulty, in Season rules.' },
+    { id: 'camera', label: 'Camera', keys: ['camera', 'fov', 'seatHeight', 'seatFore', 'horizonLock', 'lookSpeed', 'haloVisible', 'cameraShake'], about: 'How you see the road. You can also switch view while driving.' },
+    { id: 'display', label: 'HUD and access', keys: ['hud', 'hudScale', 'hudBlocks', 'engineerCompact', 'pitSide', 'uiScale', 'captions', 'colorAssist', 'highContrastBoards', 'reducedMotion', 'reducedFlash'], about: 'Readability, color and motion comfort.' },
     { id: 'graphics', label: 'Graphics', keys: ['graphics', 'crowdDensity', 'crowdMotion'], about: 'Quality against frame rate. Graphics never change the physics.' },
     { id: 'race', label: 'After the race', keys: ['finishReplay', 'raceNowUseMyConditions'], about: 'Finish replay and Race Now preferences.' },
   ];
   const settingsRows = {
     driving: refresh => [
       pChoice('units', 'Speed units', [{ value: 'kmh', label: 'km/h' }, { value: 'mph', label: 'mph' }], 'Used for speeds in the HUD and menus.'),
+      pChoice('controlsCard', 'Key reminder', [{ value: 'first', label: 'First races' }, { value: 'always', label: 'Every race' }, { value: 'off', label: 'Off' }],
+        'Shows the driving controls on the grid and for the first seconds at the wheel.', { get: () => settings().controlsCard || 'first' }),
       pChoice('difficulty', 'Difficulty', DIFFICULTY_OPTIONS, DIFFICULTY_HELP, { get: defaultDifficulty, set: v => { setPath('difficulty', v); refresh(); } }),
       CUSTOM_SKILL.map(([key, text, help, min, max, step]) => UI.range({
         key: 'custom.' + key, label: text, sub: 'Custom difficulty', help: help + ' Used by every event set to Custom difficulty.', min, max, step,
@@ -41234,11 +41403,18 @@ uniform float uBoatT, uBoatK, uBoatSea;
       pRange('horizonLock', 'Horizon steadying', 0, 1, 0.1, percent, 'Higher keeps the horizon level while the car rolls and pitches.'),
       pRange('lookSpeed', 'Look speed', 0.4, 2.4, 0.2, v => v.toFixed(1) + '×', 'How quickly the view turns when you look around.'),
       pToggle('haloVisible', 'Cockpit halo', 'Hide the center pillar of the halo for a clearer view. The car itself does not change.', { on: 'Shown', off: 'Hidden' }),
+      pRange('cameraShake', 'Camera shake', 0, 2, 0.25, percent, 'Vibration at speed and over curbs in the driver views. Reduced motion turns it off.',
+        { get: () => (Number.isFinite(settings().cameraShake) ? settings().cameraShake : 1) }),
     ],
     display: () => [
       pChoice('hud', 'HUD layout', [{ value: 'minimal', label: 'Minimal' }, { value: 'standard', label: 'Standard' }, { value: 'engineer', label: 'Engineer' }],
         'Minimal keeps only position, times, flags, penalties and warnings. Engineer adds tire temperatures, brake bias and fuel detail.'),
       pRange('hudScale', 'HUD size', 0.6, 1.6, 0.1, percent, 'Size of the driving displays.'),
+      HUD_BLOCKS.map(([key, text, help]) => UI.toggle({ key: 'hudBlocks.' + key, label: text, help, on: 'Shown', off: 'Hidden',
+        get: () => settings().hudBlocks?.[key] !== false, set: v => apply({ hudBlocks: { [key]: v } }) })),
+      pChoice('hudBlocks.telemetry', 'Telemetry panel', [{ value: 'auto', label: 'Automatic', sub: 'practice, time trial, school' }, { value: 'on', label: 'Shown' }, { value: 'off', label: 'Hidden' }],
+        'Throttle, brake, steering, tire load and g-force while you drive. Hidden in the Minimal layout.', { get: () => settings().hudBlocks?.telemetry || 'auto' }),
+      pToggle('engineerCompact', 'Short engineer messages', 'Keeps the race engineer to short, essential messages.'),
       pChoice('pitSide', 'Pit panel side', [{ value: 'right', label: 'Right' }, { value: 'left', label: 'Left' }], 'Where the pit stop panel opens while driving.'),
       UI.range({ key: 'uiScale', label: 'Menu size', min: 0.85, max: 1.3, step: 0.05, format: percent, help: 'Size of menu text and buttons.', get: () => +settings().uiScale || 1, set: v => apply({ uiScale: v }) }),
       pToggle('captions', 'Captions', 'Short text for race sounds and messages.'),
@@ -41247,12 +41423,25 @@ uniform float uBoatT, uBoatK, uBoatSea;
       pToggle('reducedMotion', 'Reduced motion', 'Steadier cameras, gentle replay cuts and no interface movement.'),
       pToggle('reducedFlash', 'Reduced flashing', 'Stops the shift lights and warnings from flashing.'),
       soundInfo(),
-    ],
+    ].flat(),
     graphics: () => [
       pChoice('graphics.preset', 'Quality', [{ value: 'low', label: 'Low' }, { value: 'balanced', label: 'Balanced' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }],
-        'Shadows, reflections, mirrors, scenery and precipitation detail.'),
+        'Shadows, reflections, mirrors, scenery and precipitation detail. The rows below can override it one at a time.'),
+      gfxChoice('shadows', 'Shadows', EFFECT_LEVELS, 'Shadows from cars, buildings and stands. Off is the fastest.'),
+      gfxChoice('reflections', 'Reflections', EFFECT_LEVELS, 'Reflections in paint and on wet ground.'),
+      gfxChoice('mirrors', 'Mirrors', EFFECT_LEVELS, 'Picture quality of the cockpit mirrors. Off leaves them dark.'),
+      UI.choice({ key: 'graphics.headlights', label: 'Headlights', help: 'How many cars cast real headlight beams at night. Every car keeps its lamps.',
+        options: [{ value: -1, label: 'From quality' }, ...[0, 2, 4, 6, 8].map(v => ({ value: v, label: String(v) }))],
+        get: () => (Number.isFinite(settings().graphics?.headlights) ? settings().graphics.headlights : -1), set: v => apply({ graphics: { headlights: v } }) }),
+      gfxChoice('antialias', 'Anti-aliasing', [['on', 'On'], ['off', 'Off']], 'Smooths jagged edges.'),
+      UI.choice({ key: 'graphics.renderScale', label: 'Render scale', help: 'Size of the 3D picture compared with the screen. With automatic resolution on, this is the largest it will use.',
+        options: [{ value: 0, label: 'From quality' }, ...[0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5].map(v => ({ value: v, label: percent(v) }))],
+        get: () => settings().graphics?.renderScale || 0, set: v => apply({ graphics: { renderScale: v } }) }),
+      gfxChoice('bloom', 'Bloom', EFFECT_LEVELS, 'Soft glow around bright lamps.'),
+      gfxChoice('motionBlur', 'Motion blur', EFFECT_LEVELS, 'Blurs the picture at speed. Off unless you turn it on. Reduced motion keeps it off.', 'off'),
       UI.toggle({ key: 'graphics.particles', label: 'Weather particles', help: 'Falling rain and snow, and spray from the tires. Visual only: turning them off does not change the weather or the grip. Set those in Conditions.',
         get: () => settings().graphics?.particles !== false, set: v => apply({ graphics: { particles: v } }) }),
+      gfxChoice('precipitation', 'Rain and snow density', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'How many drops and flakes are drawn. The weather and the grip stay the same.'),
       pToggle('graphics.autoScale', 'Automatic resolution', 'Lowers the render resolution when needed to hold the frame-rate target.'),
       pChoice('graphics.targetFps', 'Frame-rate target', [30, 60, 90, 120].map(v => ({ value: v, label: v + ' fps' })), 'The frame rate automatic resolution aims for.'),
       pRange('graphics.minScale', 'Lowest resolution', 0.5, 1, 0.05, percent, 'Automatic resolution never goes below this.'),
@@ -41305,8 +41494,14 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (!await UI.confirm({ title: `Reset ${t.label.toLowerCase()}?`, body: 'These settings return to their original values.', yes: 'Reset' })) return;
       const defaults = D.DEFAULT_SETTINGS();
       const patch = {};
+      /* some settings have no stored default: these put them back as new */
+      const unset = {
+        uiScale: 1, pitSide: 'right', cameraShake: 1, hudBlocks: { ...Object.fromEntries(HUD_BLOCKS.map(([key]) => [key, true])), telemetry: 'auto' },
+        graphics: { ...defaults.graphics, particles: true, shadows: 'preset', reflections: 'preset', mirrors: 'preset', headlights: -1, antialias: 'preset',
+          renderScale: 0, bloom: 'preset', motionBlur: 'off', precipitation: 'preset' },
+      };
       for (const k of t.keys) {
-        patch[k] = k === 'uiScale' ? 1 : k === 'pitSide' ? 'right'
+        patch[k] = k in unset ? unset[k]
           : k === 'customDifficulty' ? Object.fromEntries(CUSTOM_SKILL.map(([key]) => [key, clubSkill()[key]])) : copy(defaults[k]);
       }
       apply(patch);
@@ -41641,17 +41836,63 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* ═════════════════════════════ Pause ═════════════════════════════ */
   /* where leaving a running event goes, and what it costs */
   function leaveOptions(cfg) {
-    const race = { label: 'Quit to main menu', body: 'This race will not be classified.', yes: 'Quit', screen: null, restart: 'Restart race', restartBody: 'Your progress in this race is lost.' };
+    /* after the flag or a retirement the driver's result already stands */
+    const sim = P1.app?.sim, me = sim && sim.player !== null && sim.player !== undefined ? sim.entries?.[sim.player] : null;
+    const over = !!me && me.status !== 'running' && me.status !== 'grid';
+    const race = { label: 'Quit to main menu', body: over ? 'Your race is over.' : 'This race will not be classified.', yes: 'Quit', screen: null,
+      restart: 'Restart race', restartBody: over ? 'A new race starts from the beginning.' : 'Your progress in this race is lost.' };
     if (!cfg) return race;
     if (cfg.school) return { label: 'Leave the test', body: 'This attempt is not scored.', yes: 'Leave', screen: 'school', restart: 'Restart test', restartBody: 'The test starts again.' };
     if (cfg.timeTrial) return { label: 'End time trial', body: 'Your best laps are already saved.', yes: 'End', screen: 'timetrial', restart: 'Restart run', restartBody: 'You start again from a rolling start.' };
     const id = typeof cfg.id === 'string' && Cr()?.parseEventId?.(cfg.id);
     const found = id && who() && findCampaign(who(), id.careerId);
-    if (found) return { label: found.kind === 'career' ? 'Leave to the weekend screen' : 'Leave this session', body: 'This session is not recorded. You can start it again.', yes: 'Leave',
-      screen: 'weekend', params: { kind: found.kind }, restart: 'Restart session', restartBody: 'This attempt is lost.' };
+    if (found) return { label: found.kind === 'career' ? 'Leave to the weekend screen' : 'Leave this session', yes: 'Leave',
+      body: over ? 'Your result stands and will be recorded.' : 'This session is not recorded. You can start it again.',
+      screen: 'weekend', params: { kind: found.kind }, restart: 'Restart session', restartBody: over ? 'The result already stands. The new run does not count.' : 'This attempt is lost.' };
     if (cfg.follow) return { label: 'Stop watching', body: 'The race is not recorded.', yes: 'Stop', screen: 'watchsetup', restart: 'Restart race', restartBody: 'The race starts again from the grid.' };
     return race;
   }
+  /* conditions may change mid-run only in free practice and unranked races */
+  function conditionsOpen(sim) {
+    const cfg = sim?.cfg;
+    if (!cfg || !sim.weather?.apply || !sim.weather.current || sim.phase === 'complete' || cfg.school || cfg.timeTrial || cfg.follow
+      || cfg.mode === 'watch' || sim.player === null || sim.player === undefined) return false;
+    const id = typeof cfg.id === 'string' && Cr()?.parseEventId?.(cfg.id);
+    return id ? id.type === 'practice' : true;
+  }
+  UI.register('changeconditions', () => {
+    const sim = P1.app?.sim, now = sim?.weather?.current?.();
+    if (!now) return { el: h('div.pause', h('div.scrim.mid'), h('div.box', markedHeader('Conditions'), h('p', 'No event is running.'), UI.button('Back', () => UI.pop(), { key: 'back', autofocus: true }))) };
+    const start = { weather: now.weather, time: D.TIMES.some(t => t.id === now.time && t.hour !== null) ? now.time : 'custom', surface: now.surface };
+    const st = { ...start };
+    const times = D.TIMES.filter(t => t.hour !== null || start.time === 'custom').map(t => ({ value: t.id, label: t.id === 'custom' ? 'As now' : t.name }));
+    const row = (key, label, options, help) => UI.choice({ key, label, options, help, get: () => st[key], set: v => { st[key] = v; } });
+    function applyNow() {
+      const patch = {};
+      for (const k of ['weather', 'surface']) if (st[k] !== start[k]) patch[k] = st[k];
+      if (st.time !== start.time && st.time !== 'custom') patch.time = st.time;
+      if (!Object.keys(patch).length) { UI.pop(); return; }
+      const w = D.WEATHERS.find(x => x.id === st.weather);
+      if (patch.weather && w?.needs) patch[w.needs === 'rain' ? 'allowRain' : 'allowSnow'] = true;   // chosen here on purpose
+      if (patch.surface === 'winter') patch.allowSnow = true;
+      const out = sim.weather.apply(patch, { transition: 10 });
+      sim.modified = true;
+      for (const n of out?.notes || []) UI.toast(plain(n), { ms: 6000 });
+      UI.toast('Conditions change once you resume. This run is now marked as modified: it sets no records.', { ms: 7000 });
+      UI.pop();
+    }
+    const el = h('div.pause.conditions-now', h('div.scrim.mid'),
+      h('div.box',
+        markedHeader('Change conditions'),
+        h('p.small.dim', 'The sky, light and road blend to your choice. The run is marked as modified and sets no records or ghosts.'),
+        h('div.rows',
+          row('weather', 'Sky', D.WEATHERS.map(w => ({ value: w.id, label: w.name }))),
+          row('time', 'Time of day', times),
+          row('surface', 'Track surface', D.SURFACES.map(x => ({ value: x.id, label: x.name })), 'Dry keeps dry grip whatever falls. Follow weather lets rain and snow build up.')),
+        h('div.actions.left', UI.button('Apply', applyNow, { cls: 'primary', key: 'apply', autofocus: true }), UI.button('Cancel', () => UI.pop(), { key: 'cancel' })),
+        UI.prompts([['nav', 'Move and adjust'], ['back', 'Back']])));
+    return { el };
+  });
   UI.register('pause', params => {
     const info = params.info || P1.hud?.summary?.() || {};
     const note = h('div.device-note');
@@ -41670,7 +41911,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
         : reason === 'disconnect' ? 'Controller disconnected. Reconnect it, or carry on with the keyboard, then resume.'
         /* name the buttons of the pad that came back, even before it has been touched */
         : reason === 'reconnect' ? `Controller connected${pad ? ': ' + pad.id.split('(')[0].trim() : ''}. Check the preview, then resume. Shift ${label('gearUp', 'drive', pad?.type)} / ${label('gearDown', 'drive', pad?.type)}, pause ${label('pause', 'drive', pad?.type)}.`
-          : reason === 'focus' ? 'The game paused because the window lost focus.' : '';
+          : reason === 'focus' ? 'The game paused because the window lost focus.'
+            : reason === 'context' ? 'The graphics were interrupted. Resume when the picture is back.' : '';
       note.style.display = note.textContent ? '' : 'none';
       meters.style.display = reason === 'disconnect' || reason === 'reconnect' ? '' : 'none';
     }
@@ -41688,7 +41930,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     /* offered only when the app can keep this event and bring it back */
     const canSuspend = typeof P1.app?.suspend === 'function' && !!P1.app.canSuspend?.();
     const suspend = async () => {
-      if (!await UI.confirm({ title: 'Suspend this event?', body: 'It is kept on this device so you can resume it from the main menu.', yes: 'Suspend' })) return;
+      if (!await UI.confirm({ title: 'Suspend this event?', body: 'It is kept as it was when you last crossed the line. Resume it from the main menu.', yes: 'Suspend' })) return;
       const out = await P1.app.suspend();
       if (out && out.ok === false) UI.toast(out.reason || 'The event could not be saved', { type: 'warn' });
     };
@@ -41710,6 +41952,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         (resumeBtn = UI.button('Resume', resume, { cls: 'primary', key: 'resume', autofocus: true })),
         canRewind ? UI.button('Rewind a few seconds', () => P1.app.rewind(), { key: 'rewind' }) : null,
         UI.button(leave.restart, () => ask(leave.restart + '?', leave.restartBody, 'Restart', () => P1.app?.restart?.()), { key: 'restart' }),
+        conditionsOpen(P1.app?.sim) ? UI.button('Change conditions', () => UI.push('changeconditions'), { key: 'conditions' }) : null,
         UI.button('Settings', () => UI.push('settings'), { key: 'settings' }),
         UI.button('Controls', () => UI.push('controls'), { key: 'controls' }),
         P1.app?.sim ? UI.button('Rules', sessionRules, { key: 'rules' }) : null,
@@ -41819,7 +42062,13 @@ uniform float uBoatT, uBoatK, uBoatSea;
     return l >= 0.3 ? hex : mixHex(hex, '#ffffff', 0.35);
   }
 
-  function helmet(shell, visor = '#161b22', stripe = '#ff5533') {
+  /* visor ids become tints; other colors must be plain hex (imported saves are not trusted) */
+  const VISOR_TINT = { smoke: '#161b22', amber: '#b8741a', mirror: '#8fa6bd', blue: '#1c4f9e' };
+  const hexColor = (v, fallback) => (typeof v === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : fallback);
+  function helmet(shell, visor, stripe) {
+    shell = hexColor(shell, '#f2b33d');
+    stripe = hexColor(stripe, '#ff5533');
+    visor = Object.prototype.hasOwnProperty.call(VISOR_TINT, visor) ? VISOR_TINT[visor] : hexColor(visor, VISOR_TINT.smoke);
     return svg(`<svg class="helmet" viewBox="0 0 44 36" aria-hidden="true">
       <path fill="${shell}" d="M3 22C3 11 11 2 23 2c11 0 18 8 18 18v7c0 4-3 6-7 6H18l-4-3H7c-3 0-4-4-4-8z"/>
       <path fill="none" stroke="${stripe}" stroke-width="3.500" d="M6 15C10 8 17 5.500 27 6"/>
@@ -42146,7 +42395,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* ── after the finish clip ── what next, over the held last picture. The app
      hands each replay frame to P1.screens.afterClip and passes the choice back
      to the replay; left alone, the replay moves on to the results by itself. */
-  const AFTER_CLIP = [['results', 'Results'], ['highlights', 'Watch highlights'], ['photo', 'Photo mode'], ['replay', 'Replay finish']];
+  const AFTER_CLIP = [['results', 'Results'], ['spectate', 'Watch the rest'], ['highlights', 'Watch highlights'], ['photo', 'Photo mode'], ['replay', 'Replay finish']];
   UI.register('afterclip', params => {
     let held = false;
     const pick = name => { UI.pop(); params.choose?.(name); };
@@ -42175,7 +42424,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const content = h('div.body');
     const actions = h('div.hdr-side');
     /* "find time" needs a driver of your own who has been round at speed */
-    const drove = !!m.me && m.cfg.mode !== 'watch' && m.cfg.mode !== 'school';
+    const drove = !!m.me && m.cfg.mode !== 'watch' && !m.cfg.school;
     if (memo.tab === 'time' && !drove) memo.tab = 'summary';
     /* a review tab only when there is something to review */
     const ruled = !m.timed && !!m.me && (m.me.status === 'dsq' || (m.report.incidents?.length || 0) > 0
@@ -42263,7 +42512,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         panels.append(h('div.panel.scroll', h('h2', 'Your race, lap by lap'), h('table.grid', h('tbody', laps.map((l, i) => {
           const pos = chart[i], before = i ? chart[i - 1] : report.grid ?? me.grid;
           const moved = pos && before ? before - pos : 0;
-          return h('tr', h('td.l.dim', `Lap ${l.lap ?? i + 1}${l.valid === false ? ' ✕' : ''}`), h('td' + (l.time === best ? '.good' : ''), F.time(l.time)),
+          return h('tr', { 'data-f': '', tabindex: '-1', 'data-key': 'rlap:' + i }, h('td.l.dim', `Lap ${l.lap ?? i + 1}${l.valid === false ? ' ✕' : ''}`), h('td' + (l.time === best ? '.good' : ''), F.time(l.time)),
             h('td', pos ? 'P' + pos : ''), h('td' + (moved > 0 ? '.good' : moved < 0 ? '.bad' : '.dim'), moved > 0 ? '▲ ' + moved : moved < 0 ? '▼ ' + -moved : '–'));
         }))), invalidNote(laps)));
       }
@@ -42279,7 +42528,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (!tt) return null;
       const now = who()?.records?.[tt.key], before = tt.pb;
       return h('div.panel', h('h2', 'Saved best'), specList([
-        ['This circuit, car and surface', now ? F.time(now.time) : 'No clean lap yet'],
+        ['Same car, conditions and aids', now ? F.time(now.time) : 'No clean lap yet'],
         before ? ['Before this run', F.time(before.time)] : null,
         now && before && now.time < before.time ? ['Improved by', (before.time - now.time).toFixed(3) + ' s'] : null,
       ]));
@@ -42323,7 +42572,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     function careerPanel(c) {
       if (!c) return null;
       const oneOff = m.res?.kind === 'weekend';           // one event: there is no title to talk about
-      const heading = oneOff ? 'Weekend' : 'Championship';
+      /* the license test comes before any championship */
+      const heading = oneOff ? 'Weekend' : sessionType(m.res) === 'license' ? 'Career' : 'Championship';
       if (isComparison(m.cfg)) {
         const text = c.applied ? 'Saved as your reference lap for this class.'
           : { 'already-recorded': 'Your first clean lap in this class is already saved.', 'no-clean-lap': 'No clean lap was completed, so nothing was saved.' }[c.reason];
@@ -42351,12 +42601,13 @@ uniform float uBoatT, uBoatK, uBoatSea;
       }
       if (c.objective) note('Objective', `${String(c.objective.judged || c.objective.text).replace(/[.\s]+$/, '')}: ${c.objective.achieved ? 'achieved' : 'missed'}`, c.objective.achieved ? 'good' : 'bad');
       const k = r.contract;
-      if (k?.text) note('Contract', `${k.text} ${k.value} of ${k.target}${k.met ? ', met' : ''}`);
+      if (k?.text) note('Contract', `${k.text} ${tally(k)}`);
       const unlocked = (c.rewards?.unlocks || []).map(u => u?.name || u).filter(Boolean);
       note('Unlocked', unlocked.join(', '));
       if (typeof c.rivalLine === 'string') note('Rival', c.rivalLine);
       if (c.titleClinched && !oneOff) note('Title', c.titleClinched.isPlayer ? 'You are champion' : `${c.titleClinched.name} takes the title`, c.titleClinched.isPlayer ? 'good' : null);
-      return h('div.panel.scroll.grow', h('h2', heading), c.headline ? h('p.small', c.headline) : null, list);
+      return walkable(h('div.panel.scroll.grow', h('h2', heading), c.headline ? h('p.small', c.headline) : null, list,
+        oneOff ? null : reportExtras(scoring ? r : { ...r, title: null })), 'champ');
     }
 
     const COLUMNS = [
@@ -42635,7 +42886,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         const cfg = P1.session.quickRace({ circuit, classId: D.vehicle(mine.vehicleId).cls, playerVehicleId: mine.vehicleId, playerTeamId: mine.teamId,
           playerNumber: mine.number, playerName: mine.name, conditions, gridSize: 1, playerGrid: 0, mode: 'timetrial', start: 'flying', laps: 99,
           assists: copy(settings().assists), difficulty: defaultDifficulty(), damage: 'cosmetic', penalties: false, seed: 1 });
-        const key = `tt:${circuit}:${mine.vehicleId}:${conditions.surface || 'dry'}`, pb = who()?.records?.[key];
+        const key = recordKey({ circuit, vehicleId: mine.vehicleId, surface: conditions.surface || 'dry', time: conditions.time, assists: cfg.assists }), pb = who()?.records?.[key];
         cfg.timeTrial = { key, vehicleId: mine.vehicleId, surface: conditions.surface || 'dry', pb: pb ? { time: pb.time, sectors: pb.sectors || null } : null };
         const me = cfg.entrants.find(e => e.isPlayer);
         if (me && mine.livery) me.livery = copy(mine.livery);
@@ -42672,7 +42923,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     function onward() {
       const kind = m.res.kind, type = sessionType(m.res);
       hubKind = kind;
-      if (kind === 'career' && (type === 'race' || type === 'license')) leaveTo('career');
+      if (type === 'comparison' && campaignOf(loadLatest(), kind)?.seasonComplete) leaveTo('season', { kind });
+      else if (kind === 'career' && (type === 'race' || type === 'license')) leaveTo('career');
       else leaveTo('weekend', { kind });
     }
     function buildBar() {
@@ -42685,7 +42937,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       const again = campaign ? (m.noContest ? 'Race again' : scoring ? 'Retry as exhibition' : null)
         : res.kind === 'watch' ? 'Watch again' : res.kind === 'timetrial' ? 'Drive again' : 'Race again';
       const save = () => {
-        const n = saveHighlights(clips);
+        const n = saveHighlights(clips, res.eventId);
         if (!n) return;
         memo.savedClips = true;
         UI.toast(`${plural(n, 'highlight')} saved to the gallery`);
@@ -42883,14 +43135,14 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const lines = noteList([
       ['Incidents', incidents], r.reason ? ['Reason', r.reason] : null,
       r.objective ? ['Objective', `${String(r.objective.judged || r.objective.text).replace(/[.\s]+$/, '')}: ${r.objective.achieved ? 'achieved' : 'missed'}`, r.objective.achieved ? 'good' : 'bad'] : null,
-      k?.text ? ['Contract', `${k.text} ${k.value} of ${k.target}${k.met ? ', met' : ''}`] : null,
+      k?.text ? ['Contract', `${k.text} ${tally(k)}`] : null,
       unlocks.length ? ['Unlocked', unlocks.join(', ')] : null,
       typeof r.rivalLine === 'string' ? ['Rival', r.rivalLine] : null,
     ].filter(Boolean));
     let dlg = null;
     const title = `${circuitName(r.circuit)}, round ${r.round}, season ${r.season}`;
     dlg = UI.modal(h('div.panel.dialog.sheet.report', { role: 'dialog', 'aria-label': 'Race report' }, h('h2', title), r.headline ? h('h3', r.headline) : null,
-      h('div.scroll', figures, lines),
+      h('div.scroll', figures, lines, reportExtras(r)),
       h('div.actions', UI.button('Close', () => dlg.close(false), { key: 'close', autofocus: true }),
         sheet ? UI.button('Race times', () => { dlg.close(true); showSheet(`Race, ${circuitName(r.circuit)}`, sheet, extra); }, { key: 'times' }) : null,
         extra ? UI.button(extra.label, () => { dlg.close(true); extra.run(); }, { key: 'extra' }) : null)));
@@ -42946,6 +43198,19 @@ uniform float uBoatT, uBoatK, uBoatSea;
   }
   const pastCareers = (history, key = 'past') => h('div.choices', history.slice().reverse().map((x, i) => answerButton(`#${x.number} ${x.name}`,
     `${plural(x.seasons || 1, 'season')}, ${plural(x.titles?.length || 0, 'title')}, ${plural(x.stats?.wins || 0, 'win')}`, () => showArchived(x), { key: `${key}:${i}`, cls: 'ghost' })));
+
+  /* a suggestion only: nothing changes unless the player takes it */
+  function adviceCard(c, advice, repaint, focusKey = 'go') {
+    if (!advice) return null;
+    const name = nameOfOption(DIFFICULTY_OPTIONS, advice.suggested);
+    return panel('Rival pace', h('p.small', advice.text), h('div.actions.left', UI.button(`Use ${name}`, () => {
+      Cr().setPreferences(c, { difficulty: advice.suggested });
+      saveDriver();
+      UI.toast(`Difficulty is ${name} from the next session`);
+      repaint();
+      UI.refocus(focusKey);
+    }, { key: 'advice' })));
+  }
 
   const PAINTS = [['#ff5533', 'Vermilion'], ['#f3ede2', 'Chalk'], ['#14171c', 'Graphite'], ['#0f6b5c', 'Deep teal'], ['#2f6bff', 'Signal blue'],
     ['#1d3a63', 'Navy'], ['#ffc23d', 'Amber'], ['#ff8a3d', 'Tangerine'], ['#7a1f2b', 'Oxblood'], ['#3ddc84', 'Mint'], ['#8b5cf6', 'Violet'],
@@ -43014,17 +43279,18 @@ uniform float uBoatT, uBoatK, uBoatSea;
         /* after a new chapter the last quote can be from your previous rival */
         [rival?.line?.startsWith(rival.name + ':') ? '' : 'After the race', rival?.line],
         ['Head to head', rival?.record?.races ? `ahead ${rival.record.ahead}, behind ${rival.record.behind}` : ''],
-        ['Team target', v.contract && !offers ? `${v.contract.text} (${v.contract.value} of ${v.contract.target})` : ''],
-        ['Team trust', `${v.relations.team} of 100`], ['Fans', `${v.relations.fans} of 100`], ['Funds', `${v.funds} credits`],
+        ['Team target', v.contract && !offers ? `${v.contract.text} (${tally(v.contract)})` : ''],
+        ['Team trust', `${Math.round(v.relations.team)} of 100`], ['Fans', `${Math.round(v.relations.fans)} of 100`], ['Funds', `${v.funds} credits`],
       ]));
       season.classList.add('grow', 'scroll');
-      body.append(h('div.col.main', next), h('div.col.side.scroll', season, press));
+      body.append(h('div.col.main', next), h('div.col.side.scroll', adviceCard(c, v.advice, paint), season, press));
       add(foot,
         lastRace ? UI.button('Last race report', () => showReport(lastRace), { key: 'report' }) : null,
         UI.button('Calendar', () => UI.push('calendar', { kind: 'career' }), { key: 'calendar' }),
         UI.button('Season rules', () => UI.push('seasonrules', { kind: 'career' }), { key: 'rules' }),
         UI.button('Standings', () => UI.push('standings', { kind: 'career' }), { key: 'standings' }),
         UI.button('Team and trophies', () => UI.push('careerteam'), { key: 'team' }),
+        c.reports.length || c.archive.length ? UI.button('Season archive', () => UI.push('archive', { kind: 'career' }), { key: 'archive' }) : null,
         UI.button('Walk the paddock', () => UI.push('paddock', { kind: 'career' }), { key: 'paddock' }),
         UI.button('Garage', () => UI.push('garage', { classId: n?.classId, vehicleId: n ? Cr().playerVehicle(c, n.classId) : null }), { key: 'garage' }),
         UI.button('New career', () => UI.push('careernew'), { cls: 'ghost', key: 'new' }),
@@ -43100,7 +43366,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       preview: box => {
         const num = Cr().numberStatus(d.number);
         add(box, h('div.car-name', h('b', d.name), h('span.chip.accent', `#${d.number}`)),
-          h('div.helmet-show', helmet(d.helmet.shell, { smoke: '#161b22', amber: '#b8741a', mirror: '#8fa6bd', blue: '#1c4f9e' }[d.helmet.visor], '#ff5533')),
+          h('div.helmet-show', helmet(d.helmet.shell, d.helmet.visor, '#ff5533')),
           num.taken ? h('p.small.warn', `${num.byName} usually runs #${d.number} and will take another number.`) : null,
           h('p', 'Twenty rounds in five chapters: Touring Cup, GT, Formula Junior, Endurance Prototype and Grand Prix.'),
           h('p.dim.small', 'First time? Short weekends are qualifying and race only, so the opening rounds stay brief. You can change the length for later rounds in the calendar.'),
@@ -43149,8 +43415,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       body.append(h('div.col.main', panel('Your contract', noteList([
         ['Team', D.teamById(c.player.teamId)?.name],
         ['Car', D.vehicle(Cr().playerVehicle(c, k?.classId || c.calendar[c.roundIndex]?.classId || 'gp'))?.name],
-        ['Target', progress?.text], ['Progress', progress ? `${progress.value} of ${progress.target}${progress.met ? ', met' : ''}` : ''],
-        ['Team trust', `${c.relations.team} of 100`], ['Reputation', `${c.reputation} of 100`],
+        ['Target', progress?.text], ['Progress', progress ? tally(progress) : ''],
+        ['Team trust', `${Math.round(c.relations.team)} of 100`], ['Reputation', `${Math.round(c.reputation)} of 100`],
       ]))), h('div.col.side', panel('Against your teammate', mate ? noteList([
         ['Teammate', mate.name], ['Qualifying', `${mate.qualiAhead} ahead, ${mate.qualiBehind} behind`],
         ['Races', `${mate.ahead} ahead, ${mate.behind} behind`], ['Points', `you ${mate.points}, them ${mate.matePoints}`],
@@ -43170,7 +43436,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       async function buy(o) {
         const pv = Cr().previewProject(c, o.id);
         if (!pv.ok) {
-          UI.toast({ 'max-level': 'Already at its highest level', 'season-over': 'The season is over', 'insufficient-funds': 'Not enough funds', 'season-cap': 'This season’s development limit is reached' }[pv.reason] || 'Not available', { type: 'warn' });
+          UI.toast({ 'max-level': 'Already at its highest level', 'season-over': 'The season is over', 'insufficient-funds': 'Not enough funds', 'season-cap': 'This season’s development limit is reached',
+            'failures-off': pv.note || 'Mechanical failures are off, so this part would do nothing' }[pv.reason] || 'Not available', { type: 'warn', ms: 6000 });
           return;
         }
         const due = c.calendar.findIndex(r => r.n === pv.delivery?.round) + 1;   // its place in this season's list
@@ -43184,9 +43451,11 @@ uniform float uBoatT, uBoatK, uBoatSea;
         UI.refocus('dev:' + o.id);
       }
       if (c.path === 'management') {
-        for (const o of Cr().developmentOptions(c)) {
-          list.append(UI.row({ key: 'dev:' + o.id, label: o.name, get: () => ({ text: `${o.level}/${o.levels}`, sub: o.level >= o.levels ? 'Complete' : `${o.cost} credits` }), onAccept: () => buy(o) }));
+        const options = Cr().developmentOptions(c);
+        for (const o of options) {
+          list.append(UI.row({ key: 'dev:' + o.id, label: o.name, get: () => ({ text: `${o.level}/${o.levels}`, sub: o.level >= o.levels ? 'Complete' : o.note ? 'No effect now' : `${o.cost} credits` }), onAccept: () => buy(o) }));
         }
+        for (const o of options) if (o.note) list.append(h('p.dim.small', `${o.name}: ${o.note}`));
       }
       body.append(h('div.col.main', path, c.path === 'management' ? list : h('p.dim', 'Choose the manager role to spend the development budget.')),
         h('div.col.side', panel('Budget', noteList([['Funds', `${c.funds.balance} credits`],
@@ -43290,7 +43559,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (kind === 'career') try { contract = Cr().contractProgress(c); } catch (err) { console.warn(err); }
       const me = cfg?.entrants.find(e => e.isPlayer);
       say(box, `${n.sessionName}: ${length}${me ? `, from P${me.grid + 1} on the grid` : ''}.`, me && T ? racePlan(cfg, me, T) : null,
-        contract ? `Team target: ${contract.text} You are at ${contract.value} of ${contract.target}.` : null,
+        contract ? `Team target: ${contract.text} ${contract.value > contract.target ? 'You have met it.' : `You are at ${contract.value} of ${contract.target}.`}` : null,
         n.objective ? `Today: ${plain(n.objective.text)}` : null);
     }]);
     const info = weatherPreview({ circuit: n.circuit, conditions: n.conditions }, distance);
@@ -43486,7 +43755,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       /* the team's season target in a career, else the place to beat; the round's own task beside it */
       let contract = null;
       if (kind === 'career') try { contract = Cr().contractProgress(c); } catch (err) { console.warn(err); }
-      const target = contract ? `${contract.text} (${contract.value} of ${contract.target})` : me.grid > 0 ? `Finish ahead of your grid slot, P${me.grid + 1}.` : 'Hold the lead from pole position.';
+      const target = contract ? `${contract.text} (${tally(contract)})` : me.grid > 0 ? `Finish ahead of your grid slot, P${me.grid + 1}.` : 'Hold the lead from pole position.';
       add(side, h('div.car-name', h('b', 'Your garage'), h('span.chip.accent', `#${me.number} ${me.name}`)),
         skipped ? h('p.warn.pre-skipped', `You skipped qualifying, so you start from P${me.grid + 1}.`) : null,
         specList([['Grid position', `P${me.grid + 1} of ${field}`], ['Starting tires', startingTyre(me)?.name || 'Chosen on the grid'], ['Car', D.vehicle(me.vehicleId).name], ['Team', D.teamById(me.teamId)?.name || '']]),
@@ -43888,6 +44157,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
       /* sentences get their own lines: the two-column list above is for figures */
       const sentences = [kind === 'career' ? ['Objective', objective] : null, strategy ? ['Strategy', strategy] : null].filter(x => x && x[1]);
       if (sentences.length) event.append(noteList(sentences));
+      /* a race shows its introduction on the grid screen instead */
+      if (n.intro && n.sessionType !== 'race' && n.sessionType !== 'sprint') {
+        event.append(h('div.session-intro', h('h3', n.intro.title), (n.intro.lines || []).slice(0, 5).map(t => h('p.small', plain(t)))));
+      }
       event.append(h('div.actions.left',
         UI.button('Inspect car', () => UI.push('garage', { classId: n.classId, vehicleId: vid }), { key: 'inspect' }),
         UI.button('Car setup', () => UI.push('garage', { classId: n.classId, vehicleId: vid, circuit: n.circuit, tab: 'setup' }), { key: 'setup' }),
@@ -43997,7 +44270,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       next.textContent = '';
       const round = c && !c.seasonComplete && c.calendar[c.roundIndex];
       if (!round) return;
-      add(next, h('h2', `Next: ${circuitName(round.circuit)}`), paceBlock(round.circuit, Cr().playerVehicle(c, round.classId), c.prefs.difficulty));
+      add(next, h('h2', `Next: ${circuitName(round.circuit)}`), paceBlock(round.circuit, Cr().playerVehicle(c, round.classId), c.prefs.difficulty),
+        adviceCard(c, Cr().difficultyAdvice?.(c), paint, 'difficulty'));
     }
     function paint() {
       const p = loadLatest();
@@ -44128,6 +44402,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
           : laps.length ? [h('h2', 'Comparison laps'), noteList(laps.map(x => [x.name, x.lap.time ? F.time(x.lap.time) : ''])),
             h('p.small.dim', 'A second class with a clean Harbor Point lap is needed to compare them.')] : null,
         kind === 'career' && laps.length < D.CLASS_ORDER.length ? h('p.small.faint', `No clean Harbor Point lap recorded for: ${r.comparison.filter(x => !x.lap).map(x => x.name).join(', ')}.`) : null);
+      const missing = kind === 'career' && !c.retired ? Cr().comparisonMissing?.(c) || [] : [];
+      if (missing.length) main.append(h('div.actions.left.wrap', missing.map(id => UI.button(`Set ${/^[AEIOU]/.test(D.CLASSES[id].name) ? 'an' : 'a'} ${D.CLASSES[id].name} lap`,
+        () => startSession(kind, c, Cr().comparisonSession(c, id)), { key: 'lap:' + id }))));
       main.classList.add('grow', 'scroll');
       body.append(h('div.col.main', main));
       if (view) g.setTimeout(view.draw, 0);
@@ -44137,15 +44414,71 @@ uniform float uBoatT, uBoatK, uBoatSea;
         UI.toggle({ key: 'harder', label: 'Harder field', get: () => st.harder, set: v => { st.harder = v; } })),
         h('p.dim.small', 'Trophies, standing with the teams and your records carry over.'))
         : panel('Next season', h('p.dim', 'Opens when every round has been run.'))));
+      /* after the campaign: other ways to carry on */
+      const challenges = kind === 'career' ? Cr().nextChallenges?.(c) || [] : [];
+      if (challenges.length) {
+        const go = ch => {
+          if (ch.season) { st.chapters = ch.season.chapters; st.harder = !!ch.season.harder; next(c); return; }
+          if (ch.screen) UI.push(ch.screen, ch.preset ? { preset: ch.preset } : {});
+        };
+        body.lastChild.append(panel('What next', h('div.choices', challenges.map(ch => answerButton(ch.label, ch.detail, () => go(ch), { key: 'next:' + ch.id })))));
+      }
       foot.append(...[
         can ? UI.button(`Start season ${c.season + 1}`, () => next(c), { cls: 'primary', key: 'next', autofocus: true }) : null,
         kind === 'career' ? UI.button('Retire', () => retire(p, c), { cls: 'ghost', key: 'retire' }) : UI.button('New championship', () => UI.push('champsetup'), { key: 'new' }),
         kind === 'career' && c.seasonComplete ? UI.button('Credits', () => UI.push('credits'), { cls: 'ghost', key: 'credits' }) : null,
+        UI.button('Season archive', () => UI.push('archive', { kind }), { key: 'archive' }),
         UI.button('Back', leaveScreen, { key: 'back' }),
         spacer(), UI.prompts([['back', 'Back']])].filter(Boolean));
       if (key) UI.refocus(key);
     }
     return { el, onShow: paint, onBack: () => UI.show(kind === 'career' ? 'career' : 'weekend') };
+  });
+
+  /* ── season archive ── past tables, race reports, trophies and highlights */
+  UI.register('archive', params => {
+    const kind = params.kind || hubKind;
+    const body = h('div.body');
+    const el = h('div.hub.season.archive', h('div.scrim.dark'), header('Season archive'), body,
+      footer(spacer(), UI.prompts([['nav', 'Move'], ['accept', 'Open'], ['back', 'Back']])));
+    let shown = null;
+    function paint() {
+      const key = UI.focused?.dataset.key;
+      const p = loadLatest(), c = p ? campaignOf(p, kind) : null;
+      body.textContent = '';
+      const seasons = c ? Cr().seasonArchive(c).filter(x => x.championships.length || x.trophies.length) : [];
+      if (!seasons.length) {
+        body.append(h('div.col.main', panel('Nothing yet', h('p.dim', 'Results appear here after your first scored race.'),
+          h('div.actions.left', UI.button('Back', () => UI.pop(), { key: 'back', autofocus: true })))));
+        return;
+      }
+      if (!seasons.some(x => x.season === shown)) shown = seasons[0].season;
+      const cur = seasons.find(x => x.season === shown);
+      const list = h('div.rows.scroll.grow', seasons.map((x, i) => {
+        const row = UI.row({ key: 'season:' + x.season, label: `Season ${x.season}`, autofocus: i === 0, get: () => (x.season === shown ? 'Shown' : x.current ? 'Running' : ''),
+          onAccept: () => { shown = x.season; paint(); UI.refocus('season:' + x.season); } });
+        return row;
+      }));
+      const detail = h('div.rows.scroll.grow');
+      for (const ch of cur.championships) {
+        detail.append(group(ch.inProgress ? `${ch.name}, running` : `${ch.name}: ${ch.championName} champion, you P${ch.playerPos ?? '—'}`));
+        for (const r of ch.rounds || []) {
+          const report = c.reports.find(x => x.season === cur.season && x.round === r.n && x.type === r.type);
+          detail.append(UI.row({ key: `round:${cur.season}:${r.n}:${r.type}`, label: `${circuitName(r.circuit)}${r.type === 'sprint' ? ' sprint' : ''}`,
+            get: () => ({ text: r.status === 'finished' && r.finish ? 'P' + r.finish : 'Not finished', sub: plural(r.points || 0, 'point') }),
+            onAccept: () => (report ? showReport(report) : UI.toast(r.headline || 'The full report of this race is no longer kept')) }));
+        }
+      }
+      const clips = St()?.gallery?.forSeason?.(c.id, cur.season) || [];
+      detail.append(group('Saved highlights'));
+      if (!clips.length) detail.append(h('p.dim.small', 'None saved this season. Choose "Save highlights" on a results screen.'));
+      for (const it of clips) detail.append(UI.row({ key: 'clip:' + it.id, label: it.title, get: () => (it.circuit ? circuitName(it.circuit) : ''), onAccept: () => playClip(it) }));
+      const trophies = cur.trophies.length ? h('div.trophies', cur.trophies.map((t, i) => h('div.trophy', { 'data-f': '', tabindex: '-1', 'data-key': 'at:' + i }, h('b', t.name))))
+        : h('p.dim.small', 'No trophies this season.');
+      body.append(h('div.col.left', panel('Seasons', list), panel('Trophies', trophies)), h('div.col.main', panel(`Season ${cur.season}`, detail)));
+      if (key) UI.refocus(key);
+    }
+    return { el, onShow: paint };
   });
 
   /* ── credits, shown once after the finale and on request ── */
@@ -44268,7 +44601,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       const conditions = copy(st.conditions);
       if (conditions.change.mode === 'random') conditions.change.seed = newSeed();
       const round = Object.assign({ circuit: st.circuit, sprint: st.sprint, conditions }, st.length === 'custom' ? distance() : {});
-      const w = Cr().createChampionship(p, { format: st.length === 'custom' ? 'standard' : st.length, calendar: [round], classId: st.classId, teamId: st.teamId,
+      const w = Cr().createChampionship(p, { oneOff: true, format: st.length === 'custom' ? 'standard' : st.length, calendar: [round], classId: st.classId, teamId: st.teamId,
         difficulty: st.difficulty, damage: st.damage, gridSize: st.gridSize, allowRain: conditions.allowRain, allowSnow: conditions.allowSnow, reliability: !!st.reliability, seed: newSeed() });
       Cr().setVehicle(w, st.classId, st.vehicleId);
       w.qualifying = qualiOf();
@@ -44337,8 +44670,43 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const saved = settings().timeTrial || {};
     const st = sane(Object.assign({ classId: 'gp', vehicleId: 'F01', teamId: D.TEAMS[0].id, circuit: 'harbor', time: 'noon', surface: 'dry', paint: 'garage' }, copy(saved)));
     const save = () => apply({ timeTrial: copy(st) });
-    const key = () => `tt:${st.circuit}:${st.vehicleId}:${st.surface}`;
+    /* best laps and ghosts are kept apart by car, surface, light and driving aids */
+    const key = () => recordKey({ circuit: st.circuit, vehicleId: st.vehicleId, surface: st.surface, time: st.time, assists: settings().assists });
     const best = () => loadLatest()?.records?.[key()] || null;
+    const ghosts = () => St()?.ghosts?.list?.({ key: key() }) || [];
+    const ownGhost = () => ghosts().find(g2 => g2.source === 'own') || null;
+    const ghostOptions = () => [{ value: 'off', label: 'Off' },
+      ownGhost() ? { value: 'best', label: 'Your best lap', sub: F.time(ownGhost().time) } : null,
+      ...ghosts().filter(x => x.source !== 'own').map(x => ({ value: x.id, label: `${x.name} #${x.number}`, sub: F.time(x.time) })),
+    ].filter(Boolean);
+    const ghostChoice = () => (ghostOptions().some(o => o.value === st.ghost) ? st.ghost : ownGhost() ? 'best' : 'off');
+    function chosenGhost() {
+      const id = ghostChoice();
+      const found = id === 'off' ? null : id === 'best' ? ownGhost() : ghosts().find(x => x.id === id);
+      const full = found && St().ghosts.get(found.id);
+      return full ? { trace: full.trace, name: full.name, number: full.number, source: full.source, time: full.trace.time } : null;
+    }
+    function exportGhost() {
+      const id = ghostChoice();
+      const found = id === 'off' ? ownGhost() : id === 'best' ? ownGhost() : ghosts().find(x => x.id === id);
+      const text = found && St().ghosts.exportGhost(found.id);
+      if (!text) { UI.toast('Set a clean lap first: there is no ghost for these conditions yet', { type: 'warn' }); return; }
+      saveFile(fileName('ghost', circuitName(st.circuit), D.vehicle(st.vehicleId).name), text, 'The ghost file');
+    }
+    async function importGhost() {
+      const text = await askForText('Import a ghost', 'Choose a ghost file saved from P1, drop it here, or paste its text.');
+      if (!text) return;
+      const r = St().ghosts.importGhost(text);
+      if (!r.ok) { showProblems('This ghost cannot be imported', r.errors || ['It is not a P1 ghost.']); return; }
+      const of = r.key || St().ghosts.get(r.id)?.key, at = of && St().describeRecordKey(of);
+      if (at && of !== key()) {
+        const light = { day: 'daylight', low: 'low sun', night: 'night' }[at.light], aids = { pure: 'no aids', aids: 'stability aids', help: 'braking or steering help' }[at.aids];
+        UI.toast(`Ghost imported: ${circuitName(at.circuit)}, ${D.vehicle(at.vehicleId)?.name}, ${at.surface}, ${light}, ${aids}. Choose those to race it.`, { ms: 9000 });
+      } else { st.ghost = r.id; save(); UI.toast('Ghost imported'); }
+      f.form.changed();
+      f.form.footer();
+      UI.refocus('ghost');
+    }
     const conditions = () => {
       const c = D.DEFAULT_CONDITIONS();
       Object.assign(c, { time: st.time, clock: D.TIMES.find(t => t.id === st.time)?.hour ?? 12.5, weather: st.surface === 'wet' ? 'overcast' : 'clear', surface: st.surface });
@@ -44351,7 +44719,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
         const cfg = P1.session.quickRace({ circuit: st.circuit, classId: st.classId, playerVehicleId: st.vehicleId, playerTeamId: st.teamId, playerNumber: p?.number || 27,
           playerName: p?.name, conditions: conditions(), gridSize: 1, playerGrid: 0, mode: 'timetrial', start: 'flying', laps: 99, assists: copy(settings().assists),
           difficulty: defaultDifficulty(), damage: 'cosmetic', penalties: false, seed: 1 });
-        cfg.timeTrial = { key: key(), vehicleId: st.vehicleId, surface: st.surface, pb: pb ? { time: pb.time, sectors: pb.sectors || null } : null };
+        cfg.timeTrial = { key: key(), vehicleId: st.vehicleId, surface: st.surface, pb: pb ? { time: pb.time, sectors: pb.sectors || null } : null, ghost: chosenGhost() };
         equip(cfg, { paint: st.paint === 'garage' });
         return P1.app.startEvent(cfg, { kind: 'timetrial', returnTo: 'timetrial' });
       });
@@ -44367,6 +44735,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
           pick(form, 'paint', 'Paint', PAINT_OPTIONS, () => st.paint, set(v => { st.paint = v; })),
           pick(form, 'time', 'Time of day', D.TIMES.filter(t => t.hour !== null).map(t => ({ value: t.id, label: t.name })), () => st.time, set(v => { st.time = v; })),
           pick(form, 'surface', 'Track surface', [{ value: 'dry', label: 'Dry' }, { value: 'wet', label: 'Wet' }], () => st.surface, set(v => { st.surface = v; })),
+          pick(form, 'ghost', 'Ghost car', ghostOptions, ghostChoice, set(v => { st.ghost = v; }), { help: 'A see-through car repeating a lap set in the same car, surface, light and aids. It never collides.' }),
         ];
       },
       preview: box => {
@@ -44376,9 +44745,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
           specList([['Your best lap', pb ? F.time(pb.time) : 'None yet'], ['Sectors', pb?.sectors ? pb.sectors.map(x => x.toFixed(2)).join('  ') : null],
             ['Estimated dry lap', lap ? 'about ' + lapText(lap) : '—']].filter(x => x[1])),
           h('p.dim.small', 'You start at speed. Every lap begins with the same fuel load and fresh tires. A lap that leaves the track does not count.'),
-          h('p.dim.small', 'The split display shows the gap to your best lap at the end of each sector.'));
+          h('p.dim.small', 'The split display shows the gap to your best lap at the end of each sector. Best laps and ghosts are kept separately for each surface, light (day, low sun, night) and level of driving aids.'));
       },
-      footer: () => [UI.button('Start', start, { cls: 'primary', key: 'start' })],
+      footer: () => [UI.button('Start', start, { cls: 'primary', key: 'start' }), UI.button('Import a ghost', importGhost, { key: 'ghost-import' }),
+        UI.button('Export ghost', exportGhost, { key: 'ghost-export' })],
       start,
     });
     return f.screen;
@@ -44538,8 +44908,12 @@ uniform float uBoatT, uBoatK, uBoatSea;
     saveDriver();
   });
   P1.bus.on('record:lap', r => {
-    if (!r?.key || !(r.time > 0)) return;
+    if (!r?.key || !(r.time > 0) || P1.app?.sim?.modified) return;      // changed conditions are not comparable
     const p = needProfile(), old = p.records[r.key];
+    if (r.trace) {
+      const kept = St()?.ghosts?.saveOwn(r.key, r.trace, { name: p.name, number: p.number });
+      if (kept && !kept.ok && kept.reason !== 'not-faster') console.warn('ghost not saved', kept);
+    }
     if (old && old.time <= r.time) return;
     p.records[r.key] = { time: r.time, sectors: r.sectors || null, at: Date.now() };
     saveDriver();
@@ -44680,7 +45054,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     arbR: 'Stiffer makes the back step out sooner.',
     rideHeight: 'Lower gives more downforce but touches down over bumps and curbs.',
   };
-  const PRESETS = [{ value: 'baseline', label: 'Standard' }, { value: 'highDownforce', label: 'High downforce' }, { value: 'lowDrag', label: 'Low drag' }, { value: 'wet', label: 'Wet road' }];
+  const PRESETS = [{ value: 'baseline', label: 'Standard' }, { value: 'highDownforce', label: 'High downforce' }, { value: 'lowDrag', label: 'Low drag' }, { value: 'wet', label: 'Wet road' }, { value: 'winter', label: 'Winter exhibition' }];
   const cssColor = list => list.map(x => ({ value: x.id, label: x.name }));
 
   UI.register('garage', params => {
@@ -44815,7 +45189,23 @@ uniform float uBoatT, uBoatK, uBoatSea;
         paintRow('wheel', 'Wheel color', 'wheel'),
         row('wheelFinish', 'Wheel finish', [{ value: '', label: 'Standard' }, ...cssColor(P1.cars.FINISHES)], () => draft.paint.wheelFinish || '', v => edit(d => { if (v) d.paint.wheelFinish = v; else delete d.paint.wheelFinish; })),
         h('p.dim.small', 'Race numbers and series panels stay where the rules put them.'),
+        ...rewardRows(),
       ];
+    }
+    /* designs won in a career: listed with how to earn them, locked until then */
+    function rewardRows() {
+      const list = Cr()?.rewardLiveries?.(loadLatest()) || [];
+      if (!list.length) return [];
+      const worn = look => Object.entries(look).every(([k, v]) => draft.paint[k] === v);
+      return [group('Career reward designs'), ...list.map(r => {
+        const look = take(r.paint, PAINT_KEYS);
+        /* locked designs stay reachable, so arrows and a controller can read how to earn them */
+        const line = UI.row({ key: 'reward:' + r.id, label: r.name, sub: r.how, help: r.how,
+          get: () => (!r.earned ? 'Locked' : worn(look) ? 'On the car' : 'Use'),
+          onAccept: () => (r.earned ? edit(d => { Object.assign(d.paint, look); }) : UI.toast(`Locked. ${r.how}`)) });
+        line.classList.toggle('locked', !r.earned);
+        return line;
+      })];
     }
     function kitRows() {
       return [
@@ -44852,6 +45242,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
         row('slot', 'Slot', [{ value: 'A', label: 'A', sub: inUse === 'A' ? 'in use' : 'spare' }, { value: 'B', label: 'B', sub: inUse === 'B' ? 'in use' : 'spare' }], () => setupAt.slot, v => { setupAt.slot = v; build(); }),
         row('preset', 'Start from', PRESETS, () => rec?.[setupAt.slot]?.preset || 'baseline', v => { writeSlot(P1.physics.defaultSetup(st.vehicleId, v), v); build(); UI.refocus('preset'); }),
       ];
+      const winter = D.WINTER_SETUPS?.[D.vehicle(st.vehicleId).cls];
+      if (winter && rec?.[setupAt.slot]?.preset === 'winter') list.push(h('p.dim.small', `${winter.name}: ${plain(winter.note)}`));
       const base = baseValues();
       for (const def of P1.physics.setupDefs(st.vehicleId)) {
         if (!def.applies) continue;
@@ -45231,12 +45623,14 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const thumbEl = it => (it.thumbnail ? h('img.thumb', { src: it.thumbnail, alt: '' }) : h('span.thumb.none', it.circuit ? circuitName(it.circuit).slice(0, 2) : 'P1'));
   const clipDate = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
   /* clips kept from the event just finished */
-  function saveHighlights(clips) {
+  function saveHighlights(clips, eventId) {
     if (!P1.replay?.galleryEntry || !St()?.gallery) return 0;
+    const id = eventId ? Cr()?.parseEventId?.(eventId) : null;
     let saved = 0;
     for (const clip of clips || []) {
       const entry = P1.replay.galleryEntry(clip);
       if (!entry) continue;
+      if (id) Object.assign(entry.meta, { careerId: id.careerId, season: id.season });
       entry.meta.thumbnail = thumbFor(entry.meta.circuit);
       const r = St().gallery.add(entry.meta, entry.data);
       if (!r.ok) {
@@ -45325,17 +45719,37 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const stage = h('div.clip-stage'), status = h('div.clip-status', 'Opening the clip…');
     const barTime = h('b'), barTitle = h('span', params.title || clip?.title || 'Highlight'), progress = h('i');
     const speed = h('b'), camName = h('b');
-    let viewer = null, loaded = false, stopped = false;
+    let viewer = null, loaded = false, stopped = false, inPhoto = false;
     const act = name => { viewer?.action(name); };
     const playBtn = UI.button('Pause', () => act('pause'), { cls: 'primary', key: 'pause', autofocus: true });
+    const photoBtn = UI.button('Photo mode', () => togglePhoto(), { key: 'photo' });
+    const controls = h('div.clip-buttons', playBtn,
+      UI.button('Rewind', () => act('scrubBack'), { key: 'scrub-back' }), UI.button('Forward', () => act('scrubForward'), { key: 'scrub-forward' }),
+      UI.button('Slower', () => act('speedDown'), { key: 'slower' }), h('span.r-info', 'Speed', speed), UI.button('Faster', () => act('speedUp'), { key: 'faster' }),
+      UI.button('Camera', () => act('camera'), { key: 'camera' }), h('span.r-info', 'Camera', camName), photoBtn,
+      UI.button('Close', () => { UI.pop(); if (!UI.current) goHome(); }, { key: 'close' }));
+    /* Photo mode on a saved clip: a free camera round the car, and a picture to keep */
+    const shoot = UI.button('Save picture', () => S.photo.save(bay?.R), { cls: 'primary', key: 'save-picture' });
+    const photoControls = h('div.clip-buttons', { hidden: true }, shoot,
+      [['Turn left', 'orbitLeft'], ['Turn right', 'orbitRight'], ['Tilt up', 'orbitUp'], ['Tilt down', 'orbitDown'],
+        ['Closer', 'zoomIn'], ['Further', 'zoomOut'], ['Step back', 'stepBack'], ['Step on', 'stepForward']]
+        .map(([label, name]) => UI.button(label, () => act(name), { key: 'photo-' + name })),
+      UI.button('Back to the clip', () => togglePhoto(), { key: 'photo-exit' }));
+    function togglePhoto() {
+      if (!viewer) return;
+      viewer.action(inPhoto ? 'exit' : 'photo');
+      showPhoto(!inPhoto);
+    }
+    function showPhoto(on) {
+      if (on === inPhoto) return;
+      inPhoto = on;
+      controls.hidden = on; photoControls.hidden = !on;
+      UI.refocus(on ? 'save-picture' : 'photo');
+    }
     const el = h('div.clip-player', h('div.scrim.dark'), stage, status,
       h('div.clip-controls.panel',
         h('div.r-track', h('div.t', barTitle, barTime), h('div.p', progress)),
-        h('div.clip-buttons', playBtn,
-          UI.button('Back', () => act('scrubBack'), { key: 'scrub-back' }), UI.button('Forward', () => act('scrubForward'), { key: 'scrub-forward' }),
-          UI.button('Slower', () => act('speedDown'), { key: 'slower' }), h('span.r-info', 'Speed', speed), UI.button('Faster', () => act('speedUp'), { key: 'faster' }),
-          UI.button('Camera', () => act('camera'), { key: 'camera' }), h('span.r-info', 'Camera', camName),
-          UI.button('Close', () => { UI.pop(); if (!UI.current) goHome(); }, { key: 'close' }))));
+        controls, photoControls));
     function load() {
       if (loaded || stopped) return;
       loaded = true;
@@ -45364,12 +45778,21 @@ uniform float uBoatT, uBoatK, uBoatSea;
         stopped = true;
         if (bay?.R) { try { bay.R.unloadEvent(); } catch (err) { console.warn(err); } bay.canvas.remove(); }
       },
+      onAction(action) {
+        if (action !== 'alt' && !(action === 'back' && inPhoto)) return false;
+        togglePhoto();
+        return true;
+      },
+      onBack() { UI.pop(); if (!UI.current) goHome(); },
       update(dt) {
         if (!viewer || !bay?.R) return;
+        if (inPhoto) { const i = P1.input.orbit(); viewer.orbit({ dragX: i.dragX, dragY: i.dragY, wheel: i.wheel }, dt); }
         const o = viewer.update(dt);
+        showPhoto(!!o.photo);
         if (o.view && o.cam) bay.R.frame(o.view, o.cam, dt);
         if (o.bar) {
-          const label = o.bar.paused ? 'Play' : 'Pause';
+          /* at the end the clip waits on its last frame: the same button runs it again */
+          const label = o.offers?.length && !o.photo ? 'Replay' : o.bar.paused ? 'Play' : 'Pause';
           if (playBtn.textContent !== label) playBtn.textContent = label;
           progress.style.width = Math.round(clamp01(o.bar.progress) * 1000) / 10 + '%';
           barTime.textContent = `${o.bar.time.toFixed(1)} / ${o.bar.duration.toFixed(1)} s`;
@@ -45408,9 +45831,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
       return { view: v, cam: c };
     },
     /* a PNG of the picture without any of the interface */
-    save() {
+    save(source) {
       let url = null;
-      try { url = P1.app?.capture?.() || P1.app?.renderer?.capturePNG?.() || null; } catch (err) { console.warn(err); }
+      try { url = source ? source.capturePNG?.() : P1.app?.capture?.() || P1.app?.renderer?.capturePNG?.() || null; } catch (err) { console.warn(err); }
       if (typeof url !== 'string' || !url.startsWith('data:image/')) { UI.toast('A picture could not be saved here', { type: 'warn' }); return false; }
       const name = `p1-photo-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
       let ok = false;
@@ -45448,7 +45871,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       h('h2', 'Photo mode'), rows,
       h('div.actions.left',
         UI.button('Save picture', () => S.photo.save(), { cls: 'primary', key: 'save' }),
-        UI.button('Reset to recorded conditions', () => { photoReset(); for (const r of rows.querySelectorAll('.row')) r.refresh?.(); }, { key: 'reset' }),
+        UI.button('Reset to recorded conditions', () => { photoReset(); P1.hud?.lensReset?.(); for (const r of rows.querySelectorAll('.row')) r.refresh?.(); }, { key: 'reset' }),
         UI.button('Leave photo mode', () => { act('exit'); UI.pop(); }, { key: 'leave' })),
       UI.prompts([['nav', 'Adjust'], ['back', 'Back to the picture']])));
     return {
@@ -45478,6 +45901,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
   const OVER_REPLAY = new Set(['afterclip', 'photo']);     // screens the finish replay keeps running under
   const CAREER = new Set(['career', 'championship', 'weekend']);
   const REWIND_STEP = 0.5, REWIND_KEEP = 16, REWIND_BACK = 3;
+  const KEY_CARD_RACES = 3;                // how many events a new driver sees the key reminder in
+  /* race control messages a suspended event must keep; the rest are the driver's own */
+  const KEPT_EVENTS = new Set(['flag', 'phase', 'green', 'light', 'weather', 'finish', 'classified', 'retire',
+    'penalty', 'warning', 'falsestart', 'bestlap', 'pit_request', 'pit_entry', 'pit_service', 'pit_exit']);
   const copy = v => (v === undefined || v === null ? v : structuredClone(v));
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const freshSeed = () => (Date.now() % 2147483647) >>> 0;
@@ -45543,7 +45970,11 @@ uniform float uBoatT, uBoatK, uBoatSea;
     P1.render.create = function (...args) {
       const other = createRenderer.apply(this, args);
       const { loadEvent, unloadEvent } = other;
-      other.loadEvent = (...a) => { releaseScene(); otherVenue = true; return loadEvent(...a); };
+      other.loadEvent = (...a) => {
+        releaseScene();
+        otherVenue = true;
+        try { return loadEvent(...a); } catch (err) { otherVenue = false; throw err; }
+      };
       other.unloadEvent = (...a) => { otherVenue = false; return unloadEvent(...a); };
       return other;
     };
@@ -45638,20 +46069,24 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const original = copy(cfg);
     const run = copy(cfg);
     const kind = opts.kind || (run.mode === 'watch' ? 'watch' : 'custom');
-    run.id = CAREER.has(kind) ? opts.careerEventId || run.id : `${kind}:${run.circuit}:${Date.now().toString(36)}.${++runs}`;
-    const sim = P1.session.create(run);
+    run.id = CAREER.has(kind) ? opts.careerEventId || run.id
+      : opts.resume?.runId || `${kind}:${run.circuit}:${Date.now().toString(36)}.${++runs}`;
+    const sim = P1.session.create(copy(run));
     return {
-      sim, original, opts, kind, careerEventId: CAREER.has(kind) ? opts.careerEventId || null : null,
+      sim, run, original, opts: Object.assign({}, opts), kind, careerEventId: CAREER.has(kind) ? opts.careerEventId || null : null,
       mode: sim.cfg.mode, watch: sim.cfg.mode === 'watch' || sim.player === null,
       rec: null, flow: null, off: [], acc: 0, snaps: [], snapAt: 0, out: null,
+      long: false, checkpoints: [], lapSeen: 0, checkpointAt: null, resumed: null, heldIn: null,
       cam: { mode: 'near', target: null, other: null, lookX: 0, lookY: 0, lookBack: false, params: {}, cut: false },
       camMode: null, cut: true, lookBack: false, pausedFrom: null, spectating: false,
       results: null, careerResult: null, recordedFinal: false, shownResults: false, clips: null, gear: null,
     };
   }
   function prepareEvent(e) {
+    if (e.opts.resume) restoreSuspended(e);
     const { sim } = e;
     if (e.opts.stage) e.opts.stage(sim);
+    e.long = !e.watch && longEvent(sim.cfg);
     e.camMode = e.watch ? 'tv' : sim.cfg.camera || null;
     e.rec = P1.replay.createRecorder(sim, { seconds: 20, hz: 30 });
     e.flow = P1.replay.createFinishFlow(sim, e.rec, sim.player, {
@@ -45660,8 +46095,15 @@ uniform float uBoatT, uBoatK, uBoatSea;
     e.off.push(sim.on('*', simEvent));
     P1.audio?.setFocus?.(sim.player);
     P1.hud.camera(e.camMode || settings.camera);
+    showKeyCard(e);
     ev = e;
     draw(sim.view(1), drivingCamera(), 0);              // compiles shaders behind the loading screen
+  }
+  function showKeyCard(e) {
+    const want = settings.controlsCard || 'first', shown = settings.controlsShown || 0;
+    const on = !e.watch && !e.resumed && !e.sim.cfg.school && (want === 'always' || (want === 'first' && shown < KEY_CARD_RACES));
+    P1.hud.controlsCard?.(on);
+    if (on && want === 'first') A.applySettings({ controlsShown: shown + 1 });
   }
   function disposeEvent() {
     loader = null;
@@ -45716,7 +46158,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       state = 'event';
       P1.hud.show(true);
       P1.input.blockUntilReleased();
-      if (job.pause) A.pause(job.pause);
+      if (ev.resumed) A.pause(ev.resumed, { info: pauseInfo() });
+      else if (job.pause) A.pause(job.pause);
       job.resolve(true);
     } catch (err) {
       console.error(err);
@@ -45740,6 +46183,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   };
   A.restart = function () {
     if (!ev) return Promise.resolve(false);
+    dropSuspended();
     const { original, opts } = ev;
     return A.startEvent(original, opts);
   };
@@ -45753,20 +46197,21 @@ uniform float uBoatT, uBoatK, uBoatSea;
   };
 
   /* ═══════════════════════════ Pause ════════════════════════════════ */
-  A.pause = function (reason) {
+  A.pause = function (reason, extra) {
     if (state === 'loading') { if (loader) loader.pause = reason || 'focus'; return false; }
     if (!ev || (state !== 'event' && state !== 'finish')) return false;
     ev.pausedFrom = state;
     state = 'paused';
     P1.hud.show(false);
     quiet();
-    P1.ui.show('pause', { reason: reason || null });
+    P1.ui.show('pause', Object.assign({ reason: reason || null }, extra));
     P1.input.menuActions();                          // the screen is up: drop what was queued before it
     return true;
   };
   A.resume = function () {
     P1.ui.clear();
     if (state !== 'paused' || !ev) return;
+    dropSuspended();                                       // a resumed event is spent once the driver takes it
     state = ev.pausedFrom || 'event';
     ev.acc = 0;
     if (state === 'event') P1.hud.show(true);
@@ -45792,6 +46237,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     ev.rec.truncate(ev.sim.time);
     ev.snaps.length = i + 1;
     ev.snapAt = ev.sim.time + REWIND_STEP;
+    ev.checkpoints = ev.checkpoints.filter(c => c.t <= ev.sim.time);
+    ev.lapSeen = ev.sim.entries[ev.sim.player].lap;
+    ev.checkpointAt = null;
     ev.acc = 0;
     ev.cut = true;
     if (state === 'paused') { P1.ui.clear(); state = 'event'; P1.hud.show(true); }
@@ -45806,6 +46254,124 @@ uniform float uBoatT, uBoatK, uBoatSea;
     if (ev.watch || ev.spectating || !sim.canRewind().ok) return;
     ev.snaps.push({ t: sim.time, data: sim.snapshot() });
     if (ev.snaps.length > REWIND_KEEP) ev.snaps.shift();
+  }
+
+  /* ═══════════════════════ Suspend and resume ═══════════════════════
+     A long race or practice can be put away and picked up later. The field is
+     kept as it stood just after the driver last crossed the line, so nobody is
+     dropped into moving traffic mid-corner. A career session stays on its own
+     device slot with the driver who was running it. */
+  const longEvent = cfg => !cfg.school && !cfg.timeTrial && (cfg.mode === 'race' || cfg.mode === 'practice')
+    && (cfg.laps >= 8 || cfg.minutes >= 10);
+  function keepCheckpoint() {
+    const { sim } = ev, me = sim.entries[sim.player];
+    /* a second after the line, once the order and the lap times have caught up */
+    if (me.lap > ev.lapSeen) { ev.lapSeen = me.lap; ev.checkpointAt = sim.time + 1; }
+    if (ev.checkpointAt === null || sim.time < ev.checkpointAt || me.status !== 'running') return;
+    ev.checkpointAt = null;
+    ev.checkpoints.push({ t: sim.time, lap: me.lap, snap: sim.snapshot() });
+    if (ev.checkpoints.length > 2) ev.checkpoints.shift();
+  }
+  A.canSuspend = () => !!ev && ev.long && !ev.spectating && driving() && ev.flow.state === 'waiting'
+    && ev.checkpoints.length > 0 && ev.sim.entries[ev.sim.player].status === 'running';
+  A.suspend = async function () {
+    if (!A.canSuspend()) return { ok: false, reason: 'This event cannot be suspended now.' };
+    const { sim } = ev, me = sim.player, cfg = sim.cfg;
+    /* the line was crossed less than a second ago: that moment is the one to keep */
+    if (ev.checkpointAt !== null) {
+      ev.checkpoints.push({ t: sim.time, lap: sim.entries[me].lap, snap: sim.snapshot() });
+      ev.checkpointAt = null;
+    }
+    const at = ev.checkpoints[ev.checkpoints.length - 1];
+    const events = sim.events.slice(0, at.snap.events)
+      .filter(e => KEPT_EVENTS.has(e.type) || e.eid === me || e.other === me || e.t > at.t - 5);
+    const of = cfg.laps ? ` of ${cfg.laps}` : '';
+    const out = P1.storage.saveSuspend(A.slot ?? 0, {
+      v: 1, version: P1.VERSION, savedAt: Date.now(), profileId: A.profile?.profileId || null,
+      kind: ev.kind, careerEventId: ev.careerEventId, returnTo: ev.opts.returnTo || null, runId: cfg.id,
+      cfg: ev.original, modified: !!sim.modified, lap: at.lap,
+      label: `${P1.data.circuitInfo(cfg.circuit)?.name || cfg.circuit} · ${cfg.mode === 'practice' ? 'Practice' : 'Race'}, lap ${at.lap + 1}${of}`,
+      checkpoint: { snap: Object.assign({}, at.snap, { events: events.length }), events },
+    });
+    if (!out.ok) return { ok: false, reason: out.reason === 'too-large' ? 'This event is too large to keep on this device.' : 'The event could not be saved.' };
+    held = null;
+    A.quit();
+    P1.ui.toast(out.persisted ? 'Event suspended' : 'This browser is not saving data. Resume before you close the page.',
+      out.persisted ? {} : { type: 'warn', ms: 9000 });
+    return { ok: true };
+  };
+
+  /* a career session that has since been run, skipped or retired is not offered again */
+  function outOfDate(slot, data) {
+    if (!data.careerEventId) return false;
+    const p = data.profileId && A.profile?.profileId === data.profileId ? A.profile : P1.storage.loadProfile(slot);
+    const id = P1.career.parseEventId(data.careerEventId);
+    const c = p && id && [p.career, p.championship, p.prefs?.weekend].find(x => x?.id === id.careerId);
+    if (!c || c.applied?.[data.careerEventId]) return true;
+    return !id.exhibition && id.type !== 'comparison' && P1.career.nextSession(c)?.eventId !== data.careerEventId;
+  }
+  let held = null;                         // {at, found}: the screens ask often, storage is read at most twice a second
+  function findSuspended() {
+    if (held && performance.now() - held.at < 500) return held.found;
+    let found = null;
+    const mine = A.profile?.profileId || null;
+    for (let slot = 0; slot < P1.storage.SLOTS; slot++) {
+      const data = P1.storage.loadSuspend(slot);
+      if (!data || data.v !== 1 || !data.cfg || (mine && data.profileId && data.profileId !== mine)) continue;
+      let stale = false;
+      try { stale = outOfDate(slot, data); } catch (err) { console.warn(err); }
+      if (stale) { P1.storage.clearSuspend(slot); continue; }
+      if (!found || data.savedAt > found.data.savedAt) found = { slot, data };
+    }
+    held = { at: performance.now(), found };
+    return found;
+  }
+  A.suspended = function () {
+    const found = findSuspended();
+    return found ? { label: found.data.label, exact: found.data.version === P1.VERSION && !!found.data.checkpoint } : null;
+  };
+  A.resumeSuspended = function () {
+    held = null;
+    const found = findSuspended();
+    if (!found || state === 'loading' || state === 'boot') return Promise.resolve(false);
+    const { slot, data } = found;
+    if (data.profileId && A.profile?.profileId !== data.profileId) {
+      const p = P1.storage.loadProfile(slot);
+      if (p) A.setProfile(slot, p);
+    }
+    return A.startEvent(data.cfg, { kind: data.kind, careerEventId: data.careerEventId, returnTo: data.returnTo, resume: Object.assign({ slot }, data) });
+  };
+  /* Puts the field back as it was saved. Where that cannot be done exactly the
+     event starts again from the beginning, and the pause screen says so. */
+  function restoreSuspended(e) {
+    const data = e.opts.resume;
+    delete e.opts.resume;                                  // a restart starts the event afresh
+    e.resumed = 'restarted';
+    e.heldIn = data.slot;                                  // kept until the driver takes the car
+    if (data.version !== P1.VERSION || !data.checkpoint) return;
+    try {
+      const { sim } = e, { events, snap } = data.checkpoint;
+      sim.events.length = 0;
+      for (const item of events) sim.events.push(item);
+      sim.restore(snap);
+      if (data.modified) sim.modified = true;
+      e.resumed = 'resumed';
+      e.lapSeen = data.lap;
+      e.checkpoints = [{ t: sim.time, lap: data.lap, snap }];
+    } catch (err) {
+      console.warn(err);
+      e.sim = P1.session.create(copy(e.run));
+    }
+  }
+  function dropSuspended() {
+    if (ev?.heldIn === null || ev?.heldIn === undefined) return;
+    P1.storage.clearSuspend(ev.heldIn);
+    ev.heldIn = null;
+    held = null;
+  }
+  function pauseInfo() {
+    const { sim } = ev, me = sim.entries[sim.player];
+    return { position: me.position, total: sim.cfg.entrants.length, lap: me.lap + 1, laps: sim.cfg.laps || null, circuit: P1.data.circuitInfo(sim.cfg.circuit)?.name };
   }
 
   /* ═══════════════════════════ Cameras ══════════════════════════════ */
@@ -45878,6 +46444,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       }
       tick(ctrl);
       keepSnapshot();
+      if (ev.long && !watching) keepCheckpoint();
       if (ev.gear !== null && !watching) {
         const gear = sim.entries[sim.player].car.gear;
         if (gear !== ev.gear) P1.input.haptic('shift', 0.5);
@@ -45895,13 +46462,26 @@ uniform float uBoatT, uBoatK, uBoatSea;
     } else {
       const out = ev.flow.update(dt);
       ev.out = out;
-      /* a school test ends on its own screen, not on the finish flow */
-      if (out.state !== 'waiting' && !(ev.mode === 'school' && out.state === 'done')) { enterFinish(); return; }
+      /* a Driving School test ends on its own screen, not on the finish flow;
+         the career license test is mode 'school' too but has no such screen */
+      if (out.state !== 'waiting' && !(sim.cfg.school && out.state === 'done')) { enterFinish(); return; }
     }
     const view = sim.view(clamp(ev.acc / sim.DT, 0, 1)), cam = drivingCamera();
+    ghostView(view);
     draw(view, cam, dt);
     P1.hud.update(sim, view, dt, settings);
     feel(view, cam);
+  }
+  /* time trial: where the chosen ghost is in its lap right now (drawn only) */
+  function ghostView(view) {
+    const trace = ev.sim.cfg.timeTrial?.ghost?.trace;
+    const e = trace && ev.sim.player !== null ? ev.sim.entries[ev.sim.player] : null;
+    view.ghost = null;
+    if (!e || !e.started || e.lapPit || !P1.storage?.ghostAt) return;
+    const at = P1.storage.ghostAt(trace, view.t - e.lapStart);
+    if (at.done) return;
+    const me = view.cars.find(c => c.eid === e.eid);
+    view.ghost = { s: at.s, d: at.d, speed: at.speed, vehicleId: trace.vehicleId, lift: me ? me.y - ev.sim.track.heightAt(me.s, me.d) : 0 };
   }
   /* engine, surroundings and controller feedback for the car being watched */
   function feel(view, cam) {
@@ -46034,7 +46614,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     P1.hud.finishOverlay(null); P1.hud.replayBar(null);
     P1.hud.show(true);
     P1.hud.camera('tv');
-    P1.hud.banner('Watching the finish', 'Camera changes the view, left and right change car, Skip shows the results.', 5);
+    const key = a => P1.input.label(a, 'replay');
+    P1.hud.banner('Watching the finish', `${key('scrubBack')} ${key('scrubForward')} change car · ${key('camera')} camera · ${key('skip')} results`, 6);
     P1.input.blockUntilReleased();
   }
 
@@ -46053,6 +46634,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       entries: sim.entries, events: sim.events,
       stats: own ? sim.careerStats(me) : null,
       lapTrace: P1.hud.lapTrace?.(sim.cfg.id) || null,
+      /* conditions changed from Pause: nothing from this run counts as a record */
+      modified: !!sim.modified,
     });
     return res;
   }
@@ -46062,8 +46645,17 @@ uniform float uBoatT, uBoatK, uBoatSea;
     if (final) ev.recordedFinal = true;
     try {
       const out = P1.screens?.recordResult?.(res, { final });
-      if (out) ev.careerResult = res.careerResult = out;
+      if (out) { ev.careerResult = res.careerResult = out; crewReaction(out); }
     } catch (err) { console.warn(err); }
+  }
+  /* the driver's own pit wall answers a title, a first podium or win, or the
+     round target (a fight with the teammate it notices for itself) */
+  function crewReaction(out) {
+    if (ev.cheered || !out.applied) return;
+    const kind = out.ceremony?.kind;
+    const moment = kind === 'title' ? 'title' : kind === 'first-podium' || kind === 'first-win' ? 'firstPodium'
+      : out.objective?.achieved ? 'target' : null;
+    if (moment) ev.cheered = !!P1.scenery?.crewMoment?.(moment);
   }
   /* leaving while the field is still out: finish the race so the result counts */
   function finalizeCareer() {
@@ -46116,7 +46708,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
   A.advance = function (seconds) {
     if (!ev || (state !== 'event' && state !== 'finish' && state !== 'results')) return false;
     const n = Math.round(seconds / ev.sim.DT);
-    for (let i = 0; i < n && ev.sim.phase !== 'complete'; i++) tick(null);
+    for (let i = 0; i < n && ev.sim.phase !== 'complete'; i++) { tick(null); if (ev.long) keepCheckpoint(); }
     return true;
   };
 
@@ -46160,8 +46752,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
     P1.bus.on('input:disconnected', p => { if (p?.wasActive !== false) A.pause('disconnect'); });
     P1.bus.on('input:bindings', () => A.applySettings({ bindings: P1.input.bindings }));
     P1.bus.on('render:contextlost', () => {
-      A.pause('context');
-      P1.ui.toast('The graphics were interrupted. Resume when the picture is back.', { type: 'warn', ms: 8000 });
+      /* the pause screen explains; where nothing can be paused a note does */
+      if (!A.pause('context')) P1.ui.toast('The graphics were interrupted. The picture returns by itself.', { type: 'warn', ms: 8000 });
     });
     P1.bus.on('render:contextrestored', () => { redraw = true; });
     P1.bus.on('hud:action', p => { if (p?.name === 'skip') A.skip(); });
@@ -46278,12 +46870,12 @@ uniform float uBoatT, uBoatK, uBoatSea;
     const lapped = opts.lapped ? order.slice().reverse().find(id => id !== me && id !== rival) : null;
     const gone = opts.retire === true ? order.slice().reverse().find(id => id !== me && id !== rival && id !== lapped) : null;
     const rivalAhead = rival !== null && order.indexOf(rival) < ahead;
-    const arrange = (gapAhead, gapBehind, offset) => {
+    const arrange = (gapAhead, gapBehind, offset, lappedGap) => {
       const step = Math.min(20, Math.max(8, (run - gapAhead - 110) / Math.max(1, ahead - 1)));
       order.forEach((eid, i) => {
         const side = i % 2 ? 1.5 : -1.5;
         if (eid === me) { put(me, run, laps - 1, -1.5); return; }
-        if (eid === lapped) { put(eid, run + 5, laps - 2, 2.2); return; }
+        if (eid === lapped) { put(eid, run + lappedGap, laps - 2, 2.2); return; }
         if (eid === rival) { put(eid, run + offset, laps - 1, 2.2); return; }
         const toLine = i < ahead ? Math.max(30, run - gapAhead - step * (ahead - 1 - i)) : run + gapBehind + 14 * (i - ahead - 1);
         put(eid, toLine, laps - 1, side);
@@ -46293,22 +46885,32 @@ uniform float uBoatT, uBoatK, uBoatSea;
 
     /* The cars race from where they are put, so try the run out first and move
        them until the wanted place (and, for a close finish, the wanted margin)
-       comes home. The same ticks are then run again for real. */
+       comes home, with a lapped car beside the player at the line. The same
+       ticks are then run again for real. A lapped car lifts for blue flags, so
+       where to put it is tried rather than worked out (metres behind the player). */
+    const LAPPED = [-52, -8, -32, -60, -40, 5, -25, -72, -16, -46, -66, 14];
     const before = sim.snapshot();
     let gapAhead = opts.lone ? 230 : 30, gapBehind = opts.lone ? 230 : 60;
-    let offset = rivalAhead ? -1 : 1, best = null;
+    let offset = rivalAhead ? -1 : 1, best = null, lappedGap = LAPPED[0];
     const target = rivalAhead ? -0.08 : 0.08;          // rival's time minus the player's
     const untried = opts.retire === 'player' || opts.drive;   // nothing to predict
     for (let attempt = 0; !untried && attempt < 12; attempt++) {
       sim.restore(before);
-      arrange(gapAhead, gapBehind, offset);
+      arrange(gapAhead, gapBehind, offset, lappedGap);
       const e = sim.entries[me], r = rival === null || rival === undefined ? null : sim.entries[rival];
-      for (let i = 0; i < 120 * 60 && (e.status === 'running' || r?.status === 'running'); i++) sim.tick(null);
+      const slow = lapped === null || lapped === undefined ? null : sim.entries[lapped];
+      let beside = null;                               // lapped car to player at the line, m
+      for (let i = 0; i < 120 * 60 && (e.status === 'running' || r?.status === 'running'); i++) {
+        sim.tick(null);
+        if (slow && beside === null && e.status === 'finished') beside = Math.hypot(slow.car.x - e.car.x, slow.car.z - e.car.z);
+      }
       const got = sim.classification().find(c => c.eid === me)?.pos;
       const margin = r ? r.finishTime - e.finishTime : null;
-      const score = Math.abs(got - want) * 10 + (r ? Math.abs(margin - target) : 0);
-      if (!best || score < best.score) best = { score, gapAhead, gapBehind, offset, got, margin };
-      if (score < 0.08) break;
+      const apart = slow ? Math.max(0, (beside ?? 999) - 8) : 0;
+      const score = Math.abs(got - want) * 10 + (r ? Math.abs(margin - target) : 0) + apart / 40;
+      if (!best || score < best.score) best = { score, gapAhead, gapBehind, offset, lappedGap, got, margin, beside };
+      if (got === want && (!r || Math.abs(margin - target) < 0.08) && apart <= 8) break;
+      if (apart) lappedGap = LAPPED[(attempt + 1) % LAPPED.length];
       /* wrong place with the rival on the right side of the player: move everyone else */
       if (got !== want && (!r || Math.sign(margin) === Math.sign(target) || Math.abs(got - want) > 1)) {
         if (got > want) gapBehind += 45; else gapAhead += 45;
@@ -46318,9 +46920,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
       }
     }
     sim.restore(before);
-    arrange(best?.gapAhead ?? gapAhead, best?.gapBehind ?? gapBehind, best?.offset ?? offset);
+    arrange(best?.gapAhead ?? gapAhead, best?.gapBehind ?? gapBehind, best?.offset ?? offset, best?.lappedGap ?? lappedGap);
     if (opts.drive) sim.setAutopilot(me, false);
-    return { ok: true, position: want, expected: best?.got ?? null, margin: best?.margin ?? null, eid: me, order, rival, retired: opts.retire === true };
+    return { ok: true, position: want, expected: best?.got ?? null, margin: best?.margin ?? null, eid: me, order, rival, retired: opts.retire === true,
+      lapped: lapped ?? null, lappedGapAtLine: best?.beside ?? null };
   };
 
   D.stageFinish = function (position = 'last', opts = {}) {
