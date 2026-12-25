@@ -41,6 +41,13 @@
 -->
 <!--
   PROGRESS NOTES (keep current; newest first)
+  · 2026-12-25 v0.7.1  Fixed: classes that cannot refuel no longer run dry in long, custom and
+                       timed races (they lean the mixture and say so), prototype pit calls use
+                       the measured fuel burn, checkpoints saved by 0.7.0 still resume, and
+                       unsafe pit releases are now rare. Open: a few pit-lane overlaps remain
+                       (visual only), some waits in the box are longer, and a car can still run
+                       dry with every driving aid off in rain. Night lighting, Riviera Sunday,
+                       weather and pit-stop fixes are in progress. No human playtest.
   · 2026-12-25 v0.7.0  Acceptance testing done and its faults fixed: the finish replay no longer
                        freezes at the line for the last finisher, a double press of Skip cannot
                        discard the result, a reload during the finish keeps a weekend result and
@@ -101,6 +108,7 @@
   · 2026-12-24 v0.1.0  Skeleton, vendor library, core utilities and series data.
 
   VERSION HISTORY
+  · 0.7.1  Fuel and pit-release fixes for long races.
   · 0.7.0  Acceptance faults fixed; sector practice and setup help added.
   · 0.6.0  Menus completed; license and passing tests fixed.
   · 0.5.0  First playable build: app loop, menu gaps, race-to-replay-to-results.
@@ -1031,7 +1039,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function (g) {
   'use strict';
   const P1 = g.P1 = g.P1 || {};
-  P1.VERSION = '0.7.0';
+  P1.VERSION = '0.7.1';
   P1.REVISION_DATE = '2026-12-25';
 
   /* ── Event bus ── */
@@ -4752,6 +4760,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         makeWheel(-spec.trackR / 2, -b, spec.tyreR), makeWheel(spec.trackR / 2, -b, spec.tyreR),
       ],
       compound, fuel: Number.isFinite(opts.fuelKg) ? clamp(opts.fuelKg, 0, spec.fuelTankKg) : spec.fuelStartKg,
+      fuelUse: opts.fuelUse > 0 && opts.fuelUse < 1 ? opts.fuelUse : 1,      // below 1 only in races longer than a tank
       energy: D.CLASSES[spec.cls].ers ? D.ERS.capacity : 0, deployW: 0, deployReqW: 0, regenW: 0, overtakeOn: false,
       drsAvailable: false, drsOpen: false, pitLimiter: false,
       tow: 0, dirty: 0, ghost: false, hold: false,
@@ -5508,7 +5517,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       car.energy = min(D.ERS.capacity, car.energy + car.regenW * D.ERS.regenEff * dt);
     }
 
-    car.fuel = max(0, car.fuel - (x.crankJ * BSFC + 0.00015 * dt));
+    car.fuel = max(0, car.fuel - (x.crankJ * BSFC + 0.00015 * dt) * car.fuelUse);
 
     /* a punctured tyre keeps losing pressure while it runs */
     if (x.dmgScale > 0 && car.speed > 5) {
@@ -5641,7 +5650,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   };
   Ph.clone = car => copy(car);
   Ph.restore = function (car, snapshot) {
+    const fuelUse = car.fuelUse;
     copyInto(car, snapshot);
+    /* a checkpoint saved before a field existed leaves it as the new car was built */
+    if (car.fuelUse === undefined) car.fuelUse = fuelUse;
     paramCache.delete(car);
     return car;
   };
@@ -7601,7 +7613,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         rail: null, ghostClear: false, holdUntil: null, ease: 0, otArmed: false,
         drs: { armed: -1, avail: false, open: false },
         engineerMsgs: [], hist: new Float32Array(48 * 4), histN: 0, near: { behind: null, ahead: null },
-        fuelStart: e.car.fuel, fuelAdded: 0, dryT: 0, engineFail: null, damageNoted: {},
+        fuelStart: e.car.fuel, fuelAdded: 0, fuelMark: null, fuelPer: 0, dryT: 0, engineFail: null, damageNoted: {},
         stats: {
           legalLaps: 0, sector1Warnings: 0, hairpinExitSpeeds: [], hairpinLap: -1, streak: 0, bestStreak: 0,
           dirty: false, lapDirty: false, firstSector: null, draftPasses: 0, defendedBank: 0, draftChances: 0,
@@ -7739,6 +7751,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       e.lapClock = clock; e.lapStart = t; e.nextCp = 0; e.sector = 0; e.sectorTimes = [null, null, null];
       e.lapValid = true; e.invalidReason = null;
       e.lapPit = !!e.pit.phase && e.pit.phase !== 'entry';
+      e.fuelMark = e.car.fuel;
       if (e.prevTp < L / 2) while (e.nextCp < nCp && T.checkpoints[e.nextCp] <= e.prevTp) e.nextCp++;
     }
 
@@ -7810,7 +7823,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       startLap(e, clock, t);
       if (isRace) raceFinishRules(e, clock, t);
       else if ((cfg.laps > 0 && e.lap >= cfg.laps) || S.expired) endForCar(e);
-      else if (mode === 'timetrial' || mode === 'school') e.car.fuel = e.fuelStart;
+      else if (mode === 'timetrial' || mode === 'school') e.car.fuel = e.fuelMark = e.fuelStart;
       if (valid) lapCall(e, time, before);
     }
 
@@ -7819,6 +7832,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (st.lapRegen >= 2e5 && st.lapDeploy >= 2e5) st.energySameLap = true;
       st.lapRegen = 0; st.lapDeploy = 0;
       if (rules.failures && isRace) rollFailure(e);
+      /* (at the crossing that takes this car's flag nothing is left to run) */
+      fuelWatch(e, isRace && (S.flagOut || (cfg.laps > 0 ? e.lap >= cfg.laps : cfg.minutes > 0 && S.clock >= cfg.minutes * 60 && isLeader(e))));
       if (isRace && e.isPlayer) {
         const left = lapsLeft(e);
         if (rules.twoCompound || rules.pitRequired) {
@@ -7831,12 +7846,35 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           else if (due && left <= lastAt && left < nominal && left > 1) engineer(e, 'lapped-chance', `${due.text} or you will be disqualified. The leader may lap you and end your race early: box at the end of this lap.`, 'urgent', 30);
           else if (due && left > lastAt) engineer(e, 'obligation', `${due.text} before the finish.`, 'routine', 90);
         }
-        if (e.car.fuel < 1.5 * R.fuelPerLap(e.car.cls, L) && left > 1.4) engineer(e, 'fuel', 'Fuel is low. Box for fuel.', 'urgent', 40);
+        /* only the classes that refuel can be told to box for it, and they are
+           told while there is still a whole lap in hand to get in on */
+        const perLap = burnRate(e), refuels = D.CLASSES[e.car.cls].refuel;
+        if (e.car.fuel < 2.3 * perLap && left > 1.4 && e.car.fuel < left * perLap * 1.03) engineer(e, 'fuel', refuels ? 'Fuel is low. Box for fuel.' : 'Fuel is low. Lift and coast to make the finish.', 'urgent', 40);
       }
       /* open sessions run on a short load too (a pit visit refills it) */
-      if (e.isPlayer && (mode === 'quali' || mode === 'practice') && !S.expired && e.car.fuel < 1.6 * R.fuelPerLap(e.car.cls, L)) {
+      if (e.isPlayer && (mode === 'quali' || mode === 'practice') && !S.expired && e.car.fuel < 2 * burnRate(e)) {
         engineer(e, 'fuel', 'Fuel is low. Come into the pits at the end of this lap.', 'urgent', 40);
       }
+    }
+
+    /* What this car burns a lap: the table figure, or more where it has used more. */
+    function burnRate(e) { return max(R.fuelPerLap(e.car.cls, L), e.fuelPer || 0) * e.car.fuelUse; }
+    /* The circuit, the driver and the damage all move the burn away from the
+       table, so each lap is measured (at full mixture, the hungriest kept). A car
+       that may not refuel is never left to run dry: where what it has will not
+       cover the rest of the race, the mixture is leaned until it does. */
+    function fuelWatch(e, over) {
+      const car = e.car;
+      /* (no mark at all: a checkpoint saved before it was kept, so the average
+         over the distance run, part laps included) */
+      const burnt = e.fuelMark === undefined ? (e.fuelStart + e.fuelAdded - car.fuel) / max(1, e.lap, e.progress / L) : (e.fuelMark - car.fuel) / car.fuelUse;
+      if (e.fuelMark === undefined) e.fuelMark = null;           // the average is taken once
+      if (burnt > (e.fuelPer || 0)) e.fuelPer = min(burnt, 1.6 * R.fuelPerLap(car.cls, L));
+      if (over || !isRace || D.CLASSES[car.cls].refuel || e.status !== 'running' || !(e.fuelPer > 0)) return;
+      const left = S.winnerLaps ? 1 : cfg.laps > 0 ? cfg.laps - e.lap : lapsLeft(e);
+      if (left <= 0 || car.fuel >= e.fuelPer * (left + 0.3) * car.fuelUse) return;
+      if (car.fuel < e.fuelPer * left * car.fuelUse) engineer(e, 'fuel-lean', 'Fuel is tight: switching to a lean mixture to make the finish.', 'important', 1e9);
+      car.fuelUse = car.fuel / (e.fuelPer * (left + 0.3));
     }
 
     /* ── The finish ─────────────────────────────────────────────────── */
@@ -8044,15 +8082,22 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       return false;
     }
-    /* Safe release: nobody rolling up the lane behind or alongside the box. */
+    /* Safe release: nobody rolling up the lane behind or alongside the box (or
+       pulling out of one there), and nobody standing where this car must go. */
     function releaseClear(e) {
       const box = boxOf(e);
       for (const o of field) {
         if (o === e || o.removed || !o.pit.phase || o.pit.phase === 'box') continue;
         const od = o.rail ? o.rail.d : o.car.d;
-        if (abs(od - pit.laneD) > 2.8) continue;
-        const behind = sDelta(o.rail ? o.rail.s : o.car.s, box.s, L);
-        if (behind > -5 && behind < 28 && o.car.speed > 1.5) return false;
+        if (abs(od - pit.laneD) > 2.8 && o.pit.phase !== 'exit') continue;
+        const behind = sDelta(o.rail ? o.rail.s : o.car.s, box.s, L), v = o.car.speed;
+        /* the faster it comes, the further back it has to be let past first */
+        if (v > 1.5 && behind > -5 && behind < max(28, 8 + 1.5 * v)) return false;
+        /* a car queueing, crawling or stopped half way out just ahead, or one
+           slow enough, or braking hard enough, to end up there; never our own
+           team-mate, who may be waiting for this very box */
+        const stopsNear = v < 7.5 || (o.car.brake > 0 && behind - v * v / (2 * PIT_DECEL[o.car.cls]) > -10);
+        if (stopsNear && behind > -10 && behind < 6 && o.pit.box !== e.pit.box && o.status === 'running' && abs(od - pit.boxD) > 1) return false;
       }
       return true;
     }
@@ -8146,7 +8191,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (p.garage) {                                      // open sessions: the garage fills it up again
         p.garage = false;
         const left = cfg.minutes > 0 ? (cfg.minutes * 60 - S.clock) / (L / 50) + 2.5 : 4;
-        const short = max(4, left) * R.fuelPerLap(e.car.cls, L) - e.car.fuel;
+        const short = max(4, left) * burnRate(e) - e.car.fuel;
         if (short > 0) Ph.service(e.car, { fuelKg: short });
       }
       if (!releaseClear(e)) { p.releaseHold = true; return; }
@@ -8207,7 +8252,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           else if (abs(toBox) < 2.5) { r.d = pit.boxD; startService(e, toBox); }
         }
       } else if (r.stage === 'leaving') {
-        const since = sDelta(box.s, s, L);
+        /* pull out from where the car stands (a pit-lane start parks off the box mark) */
+        if (r.from === undefined) r.from = abs(r.d - pit.boxD) < 1 ? s : box.s;
+        const since = sDelta(r.from, s, L);
         if (since < 10 && since > -2) goal.d = lerp(pit.boxD, lane, smooth(0.5, 9, since));
         if (since < 4) goal.v = min(goal.v, 9);
       }
@@ -8326,7 +8373,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function garageRun(e) {
       if (S.expired || e.status !== 'running' || e.pit.phase || e.pit.requested || !e.started || (e.isPlayer && !e.autopilot)) return;
       const toEntry = forward(e.car.s, pit.entryS);
-      if (toEntry > 520 || toEntry < 450 || e.car.fuel > 1.45 * R.fuelPerLap(e.car.cls, L)) return;
+      if (toEntry > 520 || toEntry < 450 || e.car.fuel > 1.45 * burnRate(e)) return;
       if (requestPit(e.eid, { compound: e.car.compound })) e.pit.auto = true;
     }
 
@@ -8380,8 +8427,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const need = (why, urgency = 1) => { out.pit = true; out.urgency = max(out.urgency, urgency); out.reasons.push(why); };
       const rep = out.plan.repairs, hurt = car.damageMode !== 'cosmetic';
       const t = R.temper(e.info.ai, cfg.seed, e.eid);
-      const advised = wx && wx.tyreAdvice ? wx.tyreAdvice({ laps: left, bias: t.bias, horizonLaps: t.horizon, horizonSeconds: t.horizon * 75 }) : car.compound;
+      const look = { laps: left, bias: t.bias, horizonLaps: t.horizon, horizonSeconds: t.horizon * 75 };
+      const report = wx && wx.tyreReport ? wx.tyreReport(look) : null;
+      let advised = report ? report.compound : car.compound;
       const cat = c => (!D.TYRE_COMPOUNDS[c] || D.TYRE_COMPOUNDS[c].dryOnly ? 'dry' : c);
+      /* a damp line makes intermediates a touch quicker than full wets: not worth a
+         stop unless the laps left win back the time the pit lane costs */
+      if (report && car.compound === 'wet' && advised === 'inter') {
+        const grip = c => P1.weather.gripFactor(c, report.water, report.snow);
+        if ((left - 1) * (L / R.PACE[car.cls]) * 0.5 * (grip('inter') / grip('wet') - 1) < laneCost(car.cls) + 3) advised = 'wet';
+      }
       if (cat(advised) !== cat(car.compound) && left > 1.3) { out.plan.compound = advised; need('the conditions need other tires', 2); }
       if (hurt) {
         if (car.dmg.frontAero > 0.3 && left > 2) { rep.frontWing = true; need('front wing damage'); }
@@ -8395,9 +8450,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for (const w of car.wheels) wear = max(wear, w.wear);
       if (wear > t.wearLimit && left > 2) need('worn tires', wear > 0.85 ? 2 : 1);
       if (D.CLASSES[car.cls].refuel) {
-        const perLap = R.fuelPerLap(car.cls, L);
+        const perLap = burnRate(e);
         const want = min(D.vehicle(car.vid).fuelTankKg, left * perLap * 1.08 + 2);
-        if (car.fuel < left * perLap * 1.02 && car.fuel < 2.6 * perLap) need('fuel', 2);
+        /* on the last lap (or once the flag is out) all that is left is the run to
+           the line: nobody stops then for fuel they do not need */
+        const run = left > 1 ? left : min(left, forward(car.s, 0) / L + 0.1);
+        if (car.fuel < run * perLap * 1.02 && car.fuel < 2.6 * perLap) need('fuel', 2);
         out.plan.fuel = max(0, want - car.fuel);
       }
       const due = obligation(e);
@@ -9653,7 +9711,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
 
     return {
-      initEntry, resetTiming, teleportTiming, preStep, postStep, railStep, startRail, watchStart,
+      initEntry, resetTiming, teleportTiming, preStep, postStep, railStep, startRail, watchStart, fuelWatch,
       classification, report, careerStats, strategy, pitEstimate, requestPit, cancelPit, setPlan, raceControl, retire, recover,
       updatePositions, gaps, obligation, lapsLeft, engineer, checkEnd, finalize, zones, inZone, pitExitTraffic,
       applyJob, enterPit, leavePit, warning, penalty,
@@ -9845,9 +9903,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (!vehicle) throw new Error('unknown vehicle ' + info.vehicleId);
       if (entries[eid] || eid > 29 || eid < 0) throw new Error('bad entrant id ' + eid);
       const per = R.fuelPerLap(vehicle.cls, L);
+      /* a class that may not refuel has to carry the whole race: a timed race is as
+         long as this class will make it on a fast circuit, and one longer than a
+         tank (custom races go to 99 laps or two hours) is run lean enough to finish */
+      const whole = isRace && !D.CLASSES[vehicle.cls].refuel;
+      const run = whole && !(conf.laps > 0) && conf.minutes > 0 ? max(laps, ceil(conf.minutes * 60 * R.PACE[vehicle.cls] * 1.15 / L) + 1) : laps;
+      const fuelUse = whole ? min(1, vehicle.fuelTankKg / (per * (run * 1.06 + 1))) : 1;
       let fuel = info.fuelKg;
       if (!Number.isFinite(fuel)) {
-        if (isRace) fuel = per * (laps * 1.06 + 1);
+        if (isRace) fuel = per * (run * 1.06 + 1);
         /* a timed session is fuelled to its end, so that a lap begun before the
            clock runs out can always be finished */
         else if (mode === 'quali') fuel = per * (conf.minutes > 0 ? max(4, conf.minutes * 60 / (L / 50) + 2.5) : 4);
@@ -9869,7 +9933,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       /* winter rules: everyone without a sheet of their own gets the class's winter setup */
       const winter = wx.env && wx.env.winterRules && D.winterSetup ? D.winterSetup(vehicle.id) : null;
       const car = Ph.createCar({
-        eid, vehicleId: vehicle.id, compound, fuelKg: fuel, setup: info.setup || winter || undefined, damageMode: conf.damage,
+        eid, vehicleId: vehicle.id, compound, fuelKg: fuel, fuelUse, setup: info.setup || winter || undefined, damageMode: conf.damage,
         aids: human ? assists : AI_AIDS, mods: applyMods ? info.mods : null,
       });
       const e = {
@@ -9903,6 +9967,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function place() {
       const boxCount = {};
       const vf = street ? 17 : 20;
+      /* pit-lane start: the two cars of a team stand nose to tail in their box,
+         half a box apart, so the row never has one car parked inside another */
+      const park = pit && pit.boxes.length > 1 ? mod(pit.boxes[1].s - pit.boxes[0].s, L) / 2 : 5.5;
       field.forEach(e => {
         const car = e.car, slot = T.gridSlot(e.grid - 1);
         if (start === 'standing') {
@@ -9929,21 +9996,30 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         } else {                                               // from the pit boxes
           const box = pit.boxes[e.pit.box];
           const n = boxCount[e.pit.box] = (boxCount[e.pit.box] || 0) + 1;
-          const s = mod(box.s - (n - 1) * 8, L);
+          const s = mod(box.s + park * (1.5 - n), L);
           Ph.place(car, T, s, pit.boxD, 0);
           car.hold = true;
-          /* parked cars overlap the next garage's apron (two to an 11 m box), so
-             they are not solid until released and clear */
+          /* parked nose to tail with no room to steer out, so they are not solid
+             until released and clear */
           car.ghost = true;
           e.ghostClear = false;
           e.pit.phase = 'box'; e.pit.served = true; e.pit.jobs = [];
-          e.pit.releaseAt = isRace ? (n - 1) * 3 : (n - 1) * 3 + floor(rng.start.range(0, 25));
+          /* in a race the row leaves together at the green, keeping its spacing */
+          e.pit.releaseAt = isRace ? 0 : (n - 1) * 3 + floor(rng.start.range(0, 25));
           if (e.isPlayer && !isRace) e.pit.releaseAt = 0;
         }
         director.resetTiming(e);
         if (start === 'pit' && isRace && e.prevTp < L / 2) e.started = true;
         remember(e);
       });
+      /* practice and qualifying: the row empties from the front, so nobody
+         pulls out through a car that is still parked ahead */
+      if (!isRace && (start === 'pit' || start === 'pitexit')) {
+        const row = field.filter(e => e.pit.phase === 'box' && !e.isPlayer)
+          .sort((a, b) => mod(b.car.s - pit.entryS, L) - mod(a.car.s - pit.entryS, L));
+        const times = row.map(e => e.pit.releaseAt).sort((a, b) => a - b);
+        row.forEach((e, i) => { e.pit.releaseAt = times[i]; });
+      }
     }
     place();
 
@@ -10107,7 +10183,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       if (info.blue !== null) {
         const o = entries[info.blue];
-        if (o && mod(car.s - o.car.s, L) < 22) limit = min(limit, max(25, o.car.speed - 3));
+        /* lift only while the other car is on its way by: one tucked in behind at
+           the same speed would drag this one down with it, 3 m/s at a time */
+        if (o && mod(car.s - o.car.s, L) < 22 && (abs(o.car.d - car.d) > 1.8 || o.car.speed > car.speed + 2)) limit = min(limit, max(25, o.car.speed - 3));
       }
       if (limit === Infinity) return;
       const over = car.speed - limit;
@@ -10313,6 +10391,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       rng.race.setState(snap.rng.race); rng.start.setState(snap.rng.start);
       events.length = snap.events;
       ctx.playerWantsOut = snap.wantsOut;
+      /* a checkpoint saved before lap fuel was measured: check the load now, as
+         a long race may not reach the next line on it */
+      for (const e of field) if (e.fuelMark === undefined && e.lap > 0) director.fuelWatch(e);
     }
     function canRewind() {
       if (S.complete || S.phase === 'complete') return { ok: false, reason: 'The result is final' };
@@ -10791,11 +10872,18 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           const turning = abs(T.line.k[idx(car.s)]) > 0.004 && t.v > speed * 0.7 && !lapping;
           if (!turning && gap < range + max(0, speed - t.v) * 1.2 && (faster > threshold || (towed && eager > 0.35) || heldUp || slowCar || lapping)) {
             const nc = cornerAhead(car.s + t.rel);
-            const inside = lapping ? (t.d > car.d ? -1 : 1) : nc.c && nc.dist < 320 ? insideSign(nc.c) : (t.d > 0 ? -1 : 1);
+            /* a car waving me past moves over to one side: go the other way, not
+               wherever I happen to be, which can be into the room it is making.
+               Judge by where it will be when I get there: it may still be crossing */
+            const way = lapping && t.e.driver && t.e.driver.yieldWay && !(t.e.isPlayer && !t.e.autopilot) ? t.e.driver.yieldWay() : 0;
+            let yd = t.d;
+            if (way) yd += clamp(way * halfRoom(car.s + t.rel) * 0.85 - t.d, -2, 2) * clamp((t.rel - me.len) / max(2, speed - t.v), 0, 3);
+            const inside = lapping ? (abs(yd) > 1.5 ? -sign(yd) : way ? -way : t.d > car.d ? -1 : 1) : nc.c && nc.dist < 320 ? insideSign(nc.c) : (t.d > 0 ? -1 : 1);
             const reach = t.rel + 18 + speed * 0.2;
             for (let pass = 0; pass < 2; pass++) {
               const side = pass === 0 ? inside : -inside;
               if (pass === 1 && !slowCar && !lapping && eager < 0.55) break;     // cautious: inside only
+              if (pass === 1 && way && abs(yd) > 1.5) break;  // wait for it to open the other side
               const need = t.d + side * sepTo(t);
               if (abs(need) > halfRoom(car.s + t.rel) + 0.1) continue;
               if (!laneFree(need, -4, reach, t)) continue;
@@ -11315,7 +11403,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       let coast = false;
       if (tick % 120 === phase && sim.cfg.laps > 0) {
         const left = sim.cfg.laps - entry.lap - mod(s, L) / L;
-        const need = P1.race.fuelPerLap(car.cls, L) * left;
+        const need = P1.race.fuelPerLap(car.cls, L) * left * car.fuelUse;
         m.fuelSave = !D.CLASSES[car.cls].refuel && car.fuel < need * 1.01 && left > 0.3;
       }
       if (m.fuelSave && sampleAt(v0, s + 40 + speed * 1.1) < vt - 8) coast = true;
@@ -11380,9 +11468,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       else if (need > 0.14 * pedalMax) throttle = 0;
       else throttle = min(throttle, easeTo);
-      /* running wide out of a corner: wait with the power */
+      /* running wide out of a corner: wait with the power (not at a crawl, where
+         there is nothing to wait for and a car in the gravel needs it all) */
       const drift = err * sign(kFf);
-      if (abs(kFf) > 0.004 && drift > 1) throttle = min(throttle, max(0.25, 1 - (drift - 1) * 0.35));
+      if (abs(kFf) > 0.004 && drift > 1 && speed > 8) throttle = min(throttle, max(0.25, 1 - (drift - 1) * 0.35));
       if (car.offTrack) throttle = min(throttle, speed < 6 ? 1 : 0.6);     // gravel wants revs to get out
       /* about to run out of road: lift, and brake if it is going to be by a lot */
       if (!offRoad && speed > 8) {
@@ -11472,6 +11561,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return {
       drive,
       intent: () => m.claim,
+      yieldWay: () => m.yieldSide,
       snapshot: () => structured(m),
       restore: s => { m = structured(s); },
       info: () => Object.assign({}, dbg),
