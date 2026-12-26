@@ -41,6 +41,15 @@
 -->
 <!--
   PROGRESS NOTES (keep current; newest first)
+  · 2026-12-26 v0.8.1  Fixed: a cancelled pit stop plans again for new damage or weather; a
+                       crash that leaves a running car stopped on the road brings out the
+                       safety car; Results no longer gives way to the podium while cars are
+                       still running; no +0.00 gaps under a red flag; pit-bound cars run to the
+                       entry in single file (brief touches can remain). Open, from an audit
+                       against the whole brief: the qualifying grid is taken when the player
+                       takes the flag, the wing can open under a local yellow, garage paint is
+                       not used in career events, lap comparisons can misplace the braking
+                       point, and there are smaller faults and missing features. Next: those.
   · 2026-12-26 v0.8.0  Night lighting, Riviera Sunday, weather and pit-stop faults fixed and
                        checked independently, with release tests for the finish replay,
                        offline use, saves and menus. Added: an automatic broadcast camera for
@@ -119,6 +128,7 @@
   · 2026-12-24 v0.1.0  Skeleton, vendor library, core utilities and series data.
 
   VERSION HISTORY
+  · 0.8.1  Pit-stop, safety-car, results and red-flag timing fixes.
   · 0.8.0  Night, Riviera Sunday, weather and pit-stop fixes; broadcast camera.
   · 0.7.1  Fuel and pit-release fixes for long races.
   · 0.7.0  Acceptance faults fixed; sector practice and setup help added.
@@ -1065,7 +1075,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function (g) {
   'use strict';
   const P1 = g.P1 = g.P1 || {};
-  P1.VERSION = '0.8.0';
+  P1.VERSION = '0.8.1';
   P1.REVISION_DATE = '2026-12-26';
 
   /* ── Event bus ── */
@@ -7461,6 +7471,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* the pit queue: the braking a car plans on behind another, the spacing it
      keeps on the move (seconds of its own speed) and the gap it stops with */
   const FOLLOW_DECEL = 8, HEADWAY = 1.3, ROOM = 3;
+  /* metres between the centres of two cars side by side that keep them apart */
+  const ABREAST = 2.2;
+  /* braking (m/s²) for a pit-bound car already too close to the one in front */
+  const HARD_DECEL = 22;
+  /* A blow that changes a car's speed by this much (m/s) is a heavy crash. Left
+     standing on the road after one, a car brings out race control whatever the
+     damage setting; only full damage can retire it. */
+  const CRASH_DV = 8;
   /* seconds a car is kept waiting in its box before the lane lets it out */
   const COURTESY = 5;
 
@@ -7702,6 +7720,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         penalties: [], warnings: 0, trackCount: 0, passes: 0, passedBy: 0, chart: [],
         off: null, wrongT: 0, wrongWay: false, stuckT: 0, moveMark: 0, moveAt: 0, recoveries: 0, recoveredAt: -99,
         cautioned: false,                        // a caution has been called for it and it has not got going since
+        crashAt: -99,                            // last heavy crash
         contactAt: -99, contactWith: null, spinAt: -99, falseStart: false, startSpot: null,
         blue: null, blueHeld: 0, blueStage: 0, alongL: null, alongR: null,
         pit: {
@@ -8249,13 +8268,37 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         /* a driver on neither the lane's line nor this car's is not in the way */
         if (!o.rail && abs(od - pit.laneDAt(o.car.s)) > 2.6 && abs(od - r.d) > 2.6) continue;
         /* a car turned into its box is out of the way, unless it is pulling out
-           again or this car is in there with it (a row leaving from the boxes) */
+           again (even if it had to stop part way) or this car is in there with it
+           (a row leaving from the boxes) */
         const boxSide = abs(od - pit.boxD) <= 2;
-        if (boxSide && abs(od - r.d) > 2.6 && !(o.pit.phase === 'exit' && ov > 0.5)) continue;
+        if (boxSide && abs(od - r.d) > 2.6 && !(o.pit.phase === 'exit' && (ov > 0.5 || abs(od - pit.boxD) > 0.5))) continue;
         const room = max(0, ahead - (e.length + o.length) / 2 - ROOM);
         v = min(v, sqrt(ov * ov + 2 * FOLLOW_DECEL * room), max(room * HEADWAY, boxSide ? ov : ov - 2));
       }
       return v;
+    }
+    /* Cars called in together run down to the entry, and through it, as one
+       file: each keeps its distance from the one in front, and two that arrive
+       side by side do not move across each other while the one behind drops back. */
+    function fileIn(e) {
+      const r = e.rail, reach = max(30, r.v * r.v / (2 * FOLLOW_DECEL) + 20);
+      for (const o of field) {
+        if (o === e || o.removed || !o.rail || o.rail.mode !== 'pit' || o.rail.stage !== 'approach' || o.pit.phase === 'box') continue;
+        const ahead = sDelta(r.s, o.rail.s, L), half = (e.length + o.length) / 2;
+        const alongside = abs(ahead) < half + 1;        // (a car moving across is skewed)
+        const od = o.rail.d, ov = o.rail.v;
+        /* (a car turning into its box further on is leaving the lane) */
+        if (!alongside && (ahead < 0 || ahead >= reach || abs(od - pit.boxD) <= 2)) continue;
+        if (alongside) goal.d = od > r.d ? min(goal.d, max(r.d, od - ABREAST)) : max(goal.d, min(r.d, od + ABREAST));
+        if (ahead < 0 || (ahead === 0 && o.eid > e.eid)) continue;          // that one gives way
+        if (alongside) goal.v = min(goal.v, max(0, ov - 6));
+        else {
+          const room = max(0, ahead - half - ROOM);
+          goal.v = min(goal.v, sqrt(ov * ov + 2 * FOLLOW_DECEL * room), max(room * HEADWAY, ov - 2));
+        }
+        /* it may be braking as hard as it can itself: that alone never opens a gap */
+        if (ahead - half < ROOM && ov < r.v) goal.dec = max(goal.dec, HARD_DECEL);
+      }
     }
     function enterPit(e) {
       const p = e.pit;
@@ -8370,9 +8413,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const k = smooth(180, 15, toEntry);
         goal.d = lerp(T.line.d[idx(s)], pit.laneDAt(pit.entryS), k);
         goal.v = min(refAt(s), sqrt(lim * lim + 2 * dec * 0.85 * forward(s, pit.limitStartS)));
-        const a = carAhead(e, 40, o => o.rail !== null && !o.pit.phase);
+        const a = carAhead(e, 40, o => o.rail !== null && o.rail.mode !== 'pit' && !o.pit.phase);
         if (a) goal.v = min(goal.v, max(8, (a.gap - 4) * 2));
         goal.v = min(goal.v, laneSpeed(e, Infinity));           // the queue may start at the entry
+        fileIn(e);
         return;
       }
       if (!inside) {                                      // out of the lane: hand the car back
@@ -8422,6 +8466,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         return;
       }
       goal.v = min(goal.v, laneSpeed(e, within));
+      if (r.stage === 'approach' && rel < forward(pit.entryS, pit.commitS)) fileIn(e);
     }
     function endPitRail(e) {
       const car = e.car, cool = e.rail && e.rail.cool;
@@ -8819,6 +8864,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       car.ghost = true; e.ghostClear = true;
       car.hold = true; e.holdUntil = S.time + 3;
+      e.crashAt = -99;                                  // moved clear: no longer a crash site
       teleportTiming(e);
       invalidate(e, 'Car recovered');
       warning(e, 'recovery', 'Car recovered to the track.');
@@ -9092,6 +9138,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if (ev.type === 'wall') {
           if (!a) continue;
           if (a.rail) continue;
+          if (!ev.scrape && ev.impulse >= CRASH_DV * massOf(a.car)) a.crashAt = S.clock;
           ctx.emit('wall', a.eid, null, { impulse: ev.impulse, x: ev.x, z: ev.z, scrape: !!ev.scrape, strength: clamp(ev.impulse / 5000, 0, 1) });
           a.stats.dirty = true; a.stats.lapDirty = true;
           if (a.off && !ev.scrape) a.off.wall = true;
@@ -9104,6 +9151,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         for (const [x, y] of [[a, b], [b, a]]) {
           if (!x) continue;
           x.contactAt = S.clock; x.contactWith = y ? y.eid : 90;
+          if (!x.rail && ev.impulse >= CRASH_DV * massOf(x.car)) x.crashAt = S.clock;
           x.stats.dirty = true; x.stats.lapDirty = true;
           if (y && y.car.cls !== x.car.cls) x.stats.trafficContacts++;
           if (S.clock - x.stats.rejoinAt < 3) x.stats.dangerousRejoins++;
@@ -9221,6 +9269,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           if (!obs[e.eid]) obs[e.eid] = { since: S.clock - (e.status === 'retired' ? 1 : 0), handled: e.cautioned };
           const o = obs[e.eid];
           o.s = car.s; o.d = car.d; o.retired = e.status === 'retired';
+          /* a car can take some seconds to come to rest after the blow */
+          if (S.clock - e.crashAt < 8) o.crashed = true;
           o.wreck = o.retired && (steeringGone(car) || bodyGone(car));
           o.road = abs(car.d) < halfAt(car.s) + 0.5;
         } else delete obs[e.eid];
@@ -9261,9 +9311,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           const major = list.filter(o => o.road && !o.handled && S.clock - o.since > (o.retired ? 3 : 7));
           const minor = list.filter(o => !o.handled && S.clock - o.since > (o.retired ? 5 : 10));
           const blocking = o => o.retired && abs(o.d - T.line.d[idx(o.s)]) < 2.5;     // parked on the racing line
-          /* a wreck is a major obstruction wherever it has come to rest */
+          /* a wreck is a major obstruction wherever it has come to rest, and a
+             crashed car is one as long as it stands on the road */
           const wreck = list.some(o => o.wreck && !o.handled && S.clock - o.since > 3);
-          if (wreck || major.length >= 2 || major.some(blocking)) { callFor(); deploySafetyCar(wreck ? 'A wrecked car is being recovered' : 'A car is stranded on the road'); }
+          const crash = list.some(o => o.crashed && o.road && !o.handled && S.clock - o.since > 3);
+          if (wreck || crash || major.length >= 2 || major.some(blocking)) {
+            callFor();
+            deploySafetyCar(wreck ? 'A wrecked car is being recovered' : crash ? 'A crashed car is stopped on the road' : 'A car is stranded on the road');
+          }
           else if (minor.length) { callFor(); deployVsc('A car is being recovered'); }
         }
       }
@@ -9578,12 +9633,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     function gaps() {
       const lead = entry(S.order[0]);
+      /* under a red flag the clock stands still, so cars still rolling would read level */
+      const halted = S.rc.state === 'red' && S.rc.red.stage !== 'ended';
       let ahead = null;
       for (const eid of S.order) {
         const e = entry(eid);
-        e.gapAhead = ahead ? gapBetween(ahead, e) : null;
+        e.gapAhead = ahead && !halted ? gapBetween(ahead, e) : null;
         if (ahead) ahead.gapBehind = e.gapAhead;
-        e.gapLeader = e === lead ? 0 : gapBetween(lead, e);
+        e.gapLeader = halted ? null : e === lead ? 0 : gapBetween(lead, e);
         if (lead && lead !== e && isRace) e.lapsDown = lead.status === 'finished' ? max(0, lead.lap - (e.status === 'finished' ? e.lap : floor(max(0, e.progress) / L) + 1)) : max(0, floor((lead.progress - e.progress) / L));
         else e.lapsDown = 0;
         e.gapBehind = null;
@@ -39105,7 +39162,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       gapHist: { ahead: [], behind: [], aheadEid: null, behindEid: null },
       fuelAtLap: null, fuelPerLap: null, fuelLapNo: null, fuelMix: 1, fuelEid: null,
       capSig: '', damageSig: '', damageOpen: null,
-      pit: { open: false, idx: 0, plan: null, seen: null, idle: 0, note: '', phase: null, served: 0 },
+      pit: { open: false, idx: 0, plan: null, own: false, seen: null, tread: '', idle: 0, note: '', phase: null, served: 0 },
       keysT: 0, keysAt: null,
       mapKey: '', mapBase: null, mapProj: null,
       summary: null, pb: null, lesson: null,
@@ -39615,7 +39672,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       if (other.pit?.phase) value = 'Pit';
       else if (lapDiff >= 1) value = `${lapDiff} lap${lapDiff > 1 ? 's' : ''}`;
       else if (racing && Number.isFinite(gap)) value = (side === 'ahead' ? '−' : '+') + fmtGap(Math.abs(gap));
-      else if (racing) value = 'awaiting';
+      else if (racing && sim.flags?.state !== 'red') value = 'awaiting';          // no gap is coming while stopped
       text(row.b, value);
       /* trend over about three seconds: ▼ gap shrinking, ▲ growing */
       const key = side + 'Eid';
@@ -40274,7 +40331,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
      pit phase it was written in */
   function syncPit(entry) {
     const p = s.pit, phase = entry.pit?.phase || null, served = entry.pit?.stops?.length || 0;
-    if (served > p.served || (p.phase && !phase)) { p.plan = null; p.advised = null; p.seen = null; }
+    if (served > p.served || (p.phase && !phase)) { p.plan = null; p.own = false; p.seen = null; }
     if (phase !== p.phase) p.note = '';
     p.phase = phase;
     p.served = served;
@@ -40314,8 +40371,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
     }
     return plan;
   }
-  /* Damage picked up since the driver last saw the plan is put on it: leaving a
-     part as it was does not cover what has happened to it since. */
+  /* What has happened since the driver last decided the plan is put on it: new
+     damage (leaving a part as it was does not cover what has happened to it
+     since), and a tire choice that a puncture or a change of conditions has
+     overtaken. Whatever neither touches stays as the driver chose it. */
   const PART_DAMAGE = { frontWing: 'frontAero', rear: 'rearAero', steering: 'steering', radiator: 'radiator' };
   const flatness = d => (d.puncture ? Math.max(d.puncture[0], d.puncture[1], d.puncture[2], d.puncture[3]) : 0);
   function damageSeen(car) {
@@ -40323,15 +40382,30 @@ uniform float uBoatT, uBoatK, uBoatSea;
     for (const key in PART_DAMAGE) out[key] = Math.abs(d[PART_DAMAGE[key]] || 0);
     return out;
   }
-  function addNewDamage(sim, entry) {
+  /* the kind of tire a compound is: the three dry ones do the same job */
+  const treadOf = id => (id === 'inter' || id === 'wet' || id === 'winter' ? id : 'slick');
+  function markSeen(sim, entry) {
+    s.pit.seen = damageSeen(entry.car);
+    s.pit.tread = treadOf(advisedCompound(sim, entry.car, entry));
+  }
+  function bringUpToDate(sim, entry) {
     const p = s.pit, car = entry.car, d = car.dmg || {};
-    if (!p.plan || !p.seen || car.damageMode === 'cosmetic') return;
-    for (const key in PART_DAMAGE) {
-      const now = Math.abs(d[PART_DAMAGE[key]] || 0);
-      if (now > 0.12 && now > p.seen[key] + 0.05) { p.plan.repairs[key] = true; p.seen[key] = now; }
+    if (!p.plan || !p.seen) return;
+    let punctured = false;
+    if (car.damageMode !== 'cosmetic') {
+      for (const key in PART_DAMAGE) {
+        const now = Math.abs(d[PART_DAMAGE[key]] || 0);
+        if (now > 0.12 && now > p.seen[key] + 0.05) { p.plan.repairs[key] = true; p.seen[key] = now; }
+      }
+      const flat = flatness(d);
+      if (flat > 0.05 && flat > p.seen.puncture + 0.05) { punctured = true; p.seen.puncture = flat; }
     }
-    const flat = flatness(d);
-    if (flat > 0.05 && flat > p.seen.puncture + 0.05) { p.plan.compound ||= advisedCompound(sim, car, entry); p.seen.puncture = flat; }
+    const advised = advisedCompound(sim, car, entry), tread = treadOf(advised);
+    if (!punctured && tread === p.tread) return;
+    p.tread = tread;
+    /* 'Keep' stands only while the set on the car is whole and still the right kind */
+    const fitted = p.plan.compound || (punctured ? null : car.compound);
+    if (!fitted || treadOf(fitted) !== tread) p.plan.compound = advised;
   }
   /* seconds stationary, and (when the session can say) the whole cost of stopping */
   function serviceTime(sim, entry, plan) {
@@ -40421,13 +40495,13 @@ uniform float uBoatT, uBoatK, uBoatSea;
     s.repaint = true;                  // show the change on the next frame, not at the next 10 Hz pass
     syncPit(entry);
     const requested = !!entry.pit?.requested;
-    if (!p.plan) { p.plan = copyPlan(requested ? entry.pit.plan : null); p.seen = damageSeen(entry.car); }
+    if (!p.plan) { p.plan = copyPlan(requested ? entry.pit.plan : null); p.own = requested; markSeen(sim, entry); }
     else if (requested && entry.pit.plan) p.plan = copyPlan(entry.pit.plan);
     p.idle = 0;
     p.note = '';
     const garage = inGarage(entry);
     const locked = pitLocked(entry) && !garage;
-    if (!requested && !entry.pit?.phase) addNewDamage(sim, entry);
+    if (!requested && !entry.pit?.phase) bringUpToDate(sim, entry);
     const rows = menuRows(sim, entry);
     p.idx = clamp(p.idx, 0, Math.max(0, rows.length - 1));
     if (pit.request) {
@@ -40438,11 +40512,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
         p.note = 'Stop canceled';
       } else {
         const empty = !p.plan.compound && !Object.values(p.plan.repairs).some(Boolean) && !p.plan.fuel;
-        /* a plan we advised and the player left alone is worked out again: the car may be damaged since */
-        const untouched = p.advised && JSON.stringify(copyPlan(p.plan)) === p.advised;
-        if (empty || untouched) { p.plan = recommended(sim, entry); p.advised = JSON.stringify(copyPlan(p.plan)); p.note = 'Recommended stop requested'; }
+        /* a plan the driver has had no hand in is worked out again from scratch */
+        if (empty || !p.own) { p.plan = recommended(sim, entry); p.own = false; p.note = 'Recommended stop requested'; }
         else p.note = 'Stop requested';
-        p.seen = damageSeen(entry.car);
+        markSeen(sim, entry);
         sim.requestPit?.(eid, copyPlan(p.plan));
       }
       p.open = true;
@@ -40462,7 +40535,8 @@ uniform float uBoatT, uBoatK, uBoatSea;
       else if (locked) p.note = LOCKED;
       else if (row) {
         row.step(p.plan, dir);
-        p.seen = damageSeen(entry.car);
+        p.own = true;
+        markSeen(sim, entry);
         sim.setPlan?.(eid, copyPlan(p.plan));
         if (entry.pit?.requested) p.note = 'Updated';
       }
@@ -40508,7 +40582,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
     }
     if (box) p.open = true;
     else if (watching) p.open = false;                    // a watcher only sees the crew at work
-    if (p.open && !requested && !phase && !watching && entry.eid === sim.player) addNewDamage(sim, entry);
+    if (p.open && !requested && !phase && !watching && entry.eid === sim.player) bringUpToDate(sim, entry);
     const on = p.open && entry.status !== 'finished';
     show(ui.pit, on);
     show(ui.carRow, !on || !!ui.pitLeft);
@@ -44813,9 +44887,11 @@ uniform float uBoatT, uBoatK, uBoatSea;
         spacer(), UI.prompts([['accept', 'Select'], ['back', 'Main menu']]),
       ].filter(Boolean));
     }
-    /* the ending plays once, after a race that was just driven or watched */
+    /* The ending plays once, after a race that was just driven or watched, and only
+       on the way in: with cars still running it waits behind its button, so results
+       already on screen are never taken away. */
     const official = () => !m.rows.some(r => r.provisional);
-    let endingDue = !!(params?.ending ?? m.res?.replayAvailable) && canShowEnding(m) && !ended.has(m.res);
+    let endingDue = !!(params?.ending ?? m.res?.replayAvailable) && canShowEnding(m) && !ended.has(m.res) && official();
     function openEnding() {
       endingDue = false;
       if (m.res) ended.add(m.res);
@@ -44858,7 +44934,10 @@ uniform float uBoatT, uBoatK, uBoatSea;
       },
       update(dt) {
         if (memo.focusKey) { const k = memo.focusKey; memo.focusKey = null; UI.refocus(k); }
-        if (endingDue && official() && !UI.modalOpen && UI.screen()?.el === el) { openEnding(); return; }
+        if (endingDue) {
+          endingDue = false;
+          if (!UI.modalOpen && UI.screen()?.el === el) { openEnding(); return; }
+        }
         poll += dt;
         if (poll < 0.5) return;
         poll = 0;
