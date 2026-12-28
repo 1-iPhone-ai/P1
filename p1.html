@@ -11,7 +11,7 @@
   CONTENTS INDEX — search for the tag to jump
     S01-css        theme tokens and interface styles
     S02-dom        page shell
-    V01-three      vendor library: three.js r160 (MIT, licence inside the block)
+    V01-three      vendor library: three.js r160 (MIT, license inside the block)
     S10-core       namespace, events, math, seeded random, formatting
     S11-series     classes, teams, drivers, points, calendar, conditions, settings
     S12-vehicles   the 15 cars (one authoritative table)
@@ -41,6 +41,19 @@
 -->
 <!--
   PROGRESS NOTES (keep current; newest first)
+  · 2026-12-28 v0.9.2  Fixes from a last round of checks of 0.9.1: winter-tire calls in falling
+                       snow; AI returning a place on wet or snowy roads; braking for the pit lane no
+                       longer takes the car back from pit assist; Suspend names the saved event it
+                       replaces; penalty captions in the finish replay are grouped; pit-lane boards no
+                       longer read mirrored from behind; shader programs no longer pile up across
+                       races. The three release suites pass.
+                       Known open: AI passing gains little; some per-frame garbage; a 3 s scene
+                       build and long first frame (software rendering); practice and qualifying
+                       cannot be ended early; winter-tire calls are estimates (junior cars can stop
+                       when deep snow is about to stop falling, GT cars a lap early on some
+                       circuits); no test on a real GPU, gamepad or wheel.
+                       Next: drive a race on real graphics hardware with a controller and record
+                       frame times.
   · 2026-12-28 v0.9.1  Fixes from two rounds of independent checks of 0.9.0: pit assist keeps a
                        requested stop through normal braking and steering; a result cut off while
                        provisional is settled on the next start; team tire advice, Find time,
@@ -48,10 +61,7 @@
                        practice and qualifying; the waved flag in the finish replay; old Ember
                        Ridge clips; wheel carbon at night; the shared pit box. Added: season-long
                        engine and cooling wear with a Reliability screen (long formats with
-                       failures on). The three release suites pass; the last fix pass is still
-                       being checked. Known open: AI passing gains little, some per-frame garbage,
-                       a 3 s scene build and long first frame (software rendering), practice and
-                       qualifying cannot be ended early, no test on a real GPU or gamepad.
+                       failures on). The three release suites pass.
   · 2026-12-27 v0.9.0  Checkpoint of a seven-part build round on the audit findings. Its
                        builders report: the qualifying grid now follows the final times; wing
                        under yellow, paint in career, braking-point advice and the unannounced
@@ -149,6 +159,7 @@
   · 2026-12-24 v0.1.0  Skeleton, vendor library, core utilities and series data.
 
   VERSION HISTORY
+  · 0.9.2  Winter-tire calls, pit assist braking, replay captions and other last-check fixes.
   · 0.9.1  Fixes from independent checks; season-long part wear; timed-session tower.
   · 0.9.0  Audit findings addressed in a seven-part build round; checks under way.
   · 0.8.1  Pit-stop, safety-car, results and red-flag timing fixes.
@@ -1143,7 +1154,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function (g) {
   'use strict';
   const P1 = g.P1 = g.P1 || {};
-  P1.VERSION = '0.9.1';
+  P1.VERSION = '0.9.2';
   P1.REVISION_DATE = '2026-12-28';
 
   /* ── Event bus ── */
@@ -7780,8 +7791,23 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* what takes it back (s held): the brake where the assist has no reason to
      brake, or steering against the way it is going */
   const BRAKE_BACK = 0.4, STEER_BACK = 0.3, STEER_INSIST = 1.5;
+  /* this close to the pit entry (m) braking is what the pit lane asks for, and
+     the assist is about to do it: a foot on the brake here takes nothing back */
+  const BRAKE_AGREES = 220;
   /* steering away held this long where no bend asks for it counts on through one */
   const INSIST_SURE = 0.6;
+  /* judging a change to winter tires in falling snow: how lap time follows grip
+     (as grip to the power -p, least for a touring car, which is short of power),
+     how much of their grip the tires on the car lose by cooling from a bare line
+     to a covered one, and what a stop costs beyond the pit lane (s: the tires
+     changed, the entry and the exit) */
+  const SNOW_SENS = { touring: 0.4, junior: 0.67, gt: 0.65, proto: 0.65, gp: 0.67 };
+  /* a junior car when the fall is forecast to ease before the last quarter of the
+     run left: the estimate holds the cover at its deepest from then on, although
+     the cars go on to clear the line, so the figure above would call them in
+     where the stop does not pay */
+  const SNOW_SENS_EASING = { junior: 0.55 };
+  const SNOW_COOL = 0.05, SNOW_STOP = 4;
   /* seconds before a driver may reset the car again */
   const RESET_GAP = 10;
   /* rain this strong (0 to 1) is past what intermediates are for */
@@ -8973,7 +8999,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const brake = +c.brake || 0, steer = +c.steer || 0;
       if (brake < 0.15) r.brakeFree = true;
       if (abs(steer) < 0.2) r.steerFree = true;
-      r.brakeT = r.brakeFree && brake > 0.35 && !assistSlows(e) ? (r.brakeT || 0) + DT : 0;
+      r.brakeT = r.brakeFree && brake > 0.35 && sDelta(r.s, pit.entryS, L) > BRAKE_AGREES && !assistSlows(e) ? (r.brakeT || 0) + DT : 0;
       const pushing = r.steerFree && abs(steer) > 0.5;
       r.steerT = pushing && !turnsWith(e, sign(steer)) ? (r.steerT || 0) + DT : 0;
       /* held away from the pit side long enough it is meant, whatever the road
@@ -9214,24 +9240,67 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       return l && l.plain && l.compound === e.car.compound && S.clock - l.at < 1.5 * l.time ? l : null;
     }
     /* Winter tires while snow falls: lap by lap for the laps after a stop now, on
-       the cover the fall will have built by then. Worth it if the time gained
-       beats the pit lane and the first lap on them is not clearly slower (that
-       stop is made a lap later instead). */
-    function snowPays(car, report, left) {
+       the cover the fall will have built by then, on the set now on the car
+       against winters. Worth it if the time gained beats the stop and the first
+       lap on winters is not clearly slower (that stop is made a lap later
+       instead). */
+    const dryLaps = new Map();
+    function dryLap(car) {                                  // this car's dry lap here, in a race
+      let t = dryLaps.get(car.vid);
+      if (t === undefined) {
+        t = P1.ai && P1.ai.estimateLap ? 1.05 * P1.ai.estimateLap(T, car.vid) : 1.15 * L / R.PACE[car.cls];
+        dryLaps.set(car.vid, t);
+      }
+      return t;
+    }
+    /* what a stop now costs against staying out: the lane, set against the road
+       beside it (often quicker than a lap's average, and slower with snow on it)
+       and the stop itself */
+    let beside = -1;
+    function stopCost(car, slow) {
+      const v = max(30, R.PACE[car.cls]), whole = forward(pit.entryS, pit.exitS);
+      if (beside < 0) {
+        const ref = R.refSpeed(T);
+        let part = 0, all = 0;
+        for (let i = 0; i < ref.length; i++) { const t = T.ds / ref[i]; all += t; if (forward(pit.entryS, i * T.ds) < whole) part += t; }
+        beside = part / all;
+      }
+      return laneCost(car.cls) + whole / v - beside * dryLap(car) * slow + SNOW_STOP;
+    }
+    function snowPays(e, report, left) {
       if (!wx.snowOutlook) return true;
-      const dry = 1.15 * L / R.PACE[car.cls];              // about a dry lap with traffic
+      const car = e.car, dry = dryLap(car);
       const fall = wx.snowOutlook(dry), coverAt = t => min(1, report.snow + fall.rate * min(t, fall.until));
-      const lapOn = (c, cover) => dry / max(0.2, P1.weather.treadScore(c, report.water, cover));
+      const p = (fall.until < 0.75 * (left - 1) * dry && SNOW_SENS_EASING[car.cls]) || SNOW_SENS[car.cls] || 0.6;
+      const grip = (c, cover) => max(0.2, P1.weather.treadScore(c, report.water, cover));
+      const lapOn = g => dry * Math.pow(g, -p);
+      /* what the set on the car has lately given against its rating (tires cold
+         for a circuit fall short of it, and wear tells), a little less again as
+         they cool on the deeper cover */
+      const held = e.feelOn === car.compound ? e.feel : clamp(car.gripNow / grip(car.compound, report.snow), 0.85, 1.05);
+      const cooling = SNOW_COOL + 2 * max(0, 1 - held);      // colder tires have further to fall
+      const mine = cover => grip(car.compound, cover) * held * (1 - cooling * max(0, cover - report.snow));
       let t = 15, gain = 0, first = null;                   // (15 s: the rest of this lap and the stop)
       for (let i = 1; i < left; i++) {
-        /* the cover half way round that lap, on the tires now on the car */
-        const cover = coverAt(t + lapOn(car.compound, coverAt(t + dry / 2)) / 2);
-        const now = lapOn(car.compound, cover), then = lapOn('winter', cover);
+        /* the cover half way round that lap */
+        const cover = coverAt(t + lapOn(mine(coverAt(t + dry / 2))) / 2);
+        const now = lapOn(mine(cover)), then = lapOn(grip('winter', cover));
         if (first === null) first = (now - then) / now;
         gain += now - then;
         t += then;
       }
-      return first !== null && first >= -0.02 && gain >= laneCost(car.cls) + 3;
+      return first !== null && first >= -0.02 && gain >= stopCost(car, lapOn(grip('winter', report.snow)) / dry);
+    }
+    /* How much of its rating each car's set is giving while snow falls: a running
+       figure, as it differs from the end of a straight to the middle of a bend */
+    function feel(e) {
+      const env = ctx.env, car = e.car;
+      if (e.status !== 'running' || e.pit.phase || !env.snowAt) return;
+      const rated = P1.weather.treadScore(car.compound, env.waterAt(car.s, car.d), env.snowAt(car.s, car.d));
+      if (!(rated > 0.2)) return;
+      const now = clamp(car.gripNow / rated, 0.85, 1.05);
+      if (e.feelOn !== car.compound) { e.feelOn = car.compound; e.feel = now; }
+      else e.feel += (now - e.feel) * 0.012;
     }
     /* true when the set on the car is already the second dry compound and only has
        to run: the case just after a stop, when another one must not send it back */
@@ -9280,7 +9349,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
          deeper, and a light fall may never be enough in a short race. */
       let pays = true;
       if (report && !told && cat(advised) !== cat(car.compound) && rates(advised, report.water) < (1 + HOPELESS) * rates(car.compound, report.water)) {
-        if (advised === 'winter' && (wx.env?.snow || 0) > 0.05) pays = snowPays(car, report, left);
+        if (advised === 'winter' && (wx.env?.snow || 0) > 0.05) pays = snowPays(e, report, left);
         else {
           const later = rates(advised, report.expected) / rates(car.compound, report.expected) - 1;
           if (later < 0.03) advised = car.compound;
@@ -9906,6 +9975,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if (!a || !b || (b.status !== 'running' && b.status !== 'finished') || b.pit.phase) { S.returns.splice(i--, 1); continue; }
         if (b.progress > a.progress && a.status === 'running') { r.done = S.clock; if (a.isPlayer) engineer(a, 'returned', 'Place given back. No further action.', 'routine', 2); continue; }
         if (force || S.clock > r.until || a.status === 'finished') {
+          /* a car the system drives has eased off and moved over; on a wet or
+             snowy road the other may need longer to get by, so it has longer
+             before the exchange counts as refused */
+          if (!force && a.status === 'running' && !driven(a) && !r.more && roadPace(a) < 0.97) { r.more = true; r.until += RULES.returnWindow; continue; }
           S.returns.splice(i--, 1);
           penalty(a, RULES.passSeconds, r.reason, `${r.reason}: ${RULES.passSeconds} second penalty.`);
         }
@@ -10245,12 +10318,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
          stretch of road (under a safety car, the pace that car sets), not only
          the other car: it may still be tucked in behind, and following it down
          would bring both to a stop. In the wet or on snow that pace is well
-         below the dry reference, and where the other car is slower still the
-         floor gives way to it a little further */
-      const ref = refAt(a.car.s) * roadPace(a);
+         below the dry reference, and where the other car is slower still (or on
+         tires with less grip here) the floor gives way to it a little further */
+      const slow = min(roadPace(a), roadPace(b)), ref = refAt(a.car.s) * slow;
       let pace = min(ref, a.control.maxSpeed);
       if (S.rc.state === 'sc') pace = min(pace, 34, 0.62 * ref);
-      const floor = max(8, clamp(0.85 * b.car.speed, 0.45 * pace, 0.6 * pace));
+      let floor = max(8, clamp(0.85 * b.car.speed, 0.45 * pace, 0.6 * pace));
+      /* where one of the two can barely hold the road, the other may be doing
+         little more than the floor itself: stay a step below it */
+      if (slow < 0.8) floor = max(6.5, min(floor, b.car.speed - 2.5));
       a.control.maxSpeed = min(a.control.maxSpeed, clamp(b.car.speed - max(6, need), floor, max(floor, 0.75 * pace)));
     }
     function buildQueue() {
@@ -10642,6 +10718,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     /* ── Tick orchestration ─────────────────────────────────────────── */
     function preStep() {
       if (S.tick % 12 === 3) alongside();
+      if (S.tick % 60 === 7 && wx && wx.env && wx.env.snow > 0.05) for (const e of field) feel(e);
       instructions();
       aero();
       for (const e of field) {
@@ -23099,6 +23176,10 @@ void main() {
     function unloadEvent() {
       primeStop();
       if (!ev) return;
+      /* a venue that was never warmed up (the one behind the menu) has no
+         spares yet: without them each rebuild would link, and keep, a new copy
+         of every hand-written shader */
+      if (!withdrawn()) try { keepShaders(); } catch (err) { console.warn('shader spares failed', err); }
       keepPrograms();
       for (let i = ev.layers.length - 1; i >= 0; i--) {
         try { if (ev.layers[i].dispose) ev.layers[i].dispose(ev.ctx); }
@@ -24398,12 +24479,17 @@ void main() {
       const f = T.frame(s, {});
       const P = T.toWorld(s, d, {});
       const geo = new THREE.PlaneGeometry(width, heightM);
-      const mat = material(ev, THREE.MeshLambertMaterial, { map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.05, side: THREE.DoubleSide }, 'object');
+      const mat = material(ev, THREE.MeshLambertMaterial, { map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.05 }, 'object');
       const mesh = add(ev, geo, mat);
       mesh.position.set(P.x, P.y + base + heightM / 2, P.z);
       mesh.rotation.y = f.h + Math.PI;
       mesh.updateMatrix();
       ev.dyn.glow.push(mat);
+      /* a plain back: lettering seen through the panel would read in reverse */
+      const back = add(ev, geo, lambert(ev, { color: 0x73797f }));
+      back.position.copy(mesh.position);
+      back.rotation.y = f.h;
+      back.updateMatrix();
       const sx = -Math.cos(f.h) * width / 2, sz = Math.sin(f.h) * width / 2;
       wallSeg(ev, P.x - sx, P.z - sz, P.x + sx, P.z + sz, P.y + base, P.y + base + heightM);
       const pole = new Mesher({ color: true });
@@ -41294,9 +41380,17 @@ uniform float uBoatT, uBoatK, uBoatSea;
       return mixed ? `P${r.pos} overall, P${r.classPos} in ${D.CLASSES[r.cls].short || D.CLASSES[r.cls].name}` : null;
     }
     const lapped = f => (f.lapsDown > 0 ? `${f.lapsDown} lap${f.lapsDown > 1 ? 's' : ''} behind the winner` : null);
+    /* one chip for each reason: repeated penalties are summed, with a count */
     function penaltyLines() {
       const report = sim.report(target);
-      return report && report.penalties ? report.penalties.filter(p => p.seconds > 0).map(p => `+${p.seconds} s: ${p.reason}`) : [];
+      const by = new Map();
+      for (const p of report?.penalties || []) {
+        if (!(p.seconds > 0)) continue;
+        const sum = by.get(p.reason) || { seconds: 0, n: 0 };
+        sum.seconds += p.seconds; sum.n++;
+        by.set(p.reason, sum);
+      }
+      return [...by].map(([reason, sum]) => `+${sum.seconds} s: ${reason}${sum.n > 1 ? ` (${sum.n})` : ''}`);
     }
     function setText(mark, title, lines, close) {
       overlay.mark = mark; overlay.title = title; overlay.lines = lines.filter(Boolean); overlay.close = close || null;
@@ -47914,7 +48008,7 @@ uniform float uBoatT, uBoatK, uBoatSea;
       ...assistRows(),
       pToggle('assists.autoClutch', 'Automatic clutch', 'Handles the clutch at the start and in gear changes. Off: at a standing start, hold the clutch (the shift-down button on a controller) while the lights count down, open the throttle, and let go as they go out.'),
       pToggle('assists.autoReverse', 'Automatic reverse', 'Hold the brake at rest to back up.'),
-      pToggle('assists.pitAssist', 'Pit lane assist', 'Drives a requested stop from the approach to the pit exit. Before the commit line, steer against it or cancel the stop to take the car back. Holding the brake works too where the assist is not braking.'),
+      pToggle('assists.pitAssist', 'Pit lane assist', 'Drives a requested stop from the approach to the pit exit. Before the commit line, steer against it or cancel the stop to take the car back. Braking for the pit lane leaves it in charge.'),
       /* offered only once the game can actually wind back */
       ...(typeof P1.app?.rewind === 'function'
         ? [pToggle('assists.rewind', 'Rewind', `Lets you rewind a few seconds (${label('rewind', 'drive') || 'R'}) in casual races.`)]
@@ -48598,7 +48692,9 @@ uniform float uBoatT, uBoatK, uBoatSea;
     /* offered only when the app can keep this event and bring it back */
     const canSuspend = typeof P1.app?.suspend === 'function' && !!P1.app.canSuspend?.();
     const suspend = async () => {
-      if (!await UI.confirm({ title: 'Suspend this event?', body: 'It is kept as it was when you last crossed the line. Resume it from the main menu.', yes: 'Suspend' })) return;
+      const other = P1.app.suspendReplaces?.();
+      const replaces = other ? ` It replaces the suspended event "${other}".` : '';
+      if (!await UI.confirm({ title: 'Suspend this event?', body: `It is kept as it was when you last crossed the line. Resume it from the main menu.${replaces}`, yes: 'Suspend' })) return;
       const out = await P1.app.suspend();
       if (out && out.ok === false) UI.toast(out.reason || 'The event could not be saved', { type: 'warn' });
     };
@@ -53600,14 +53696,19 @@ uniform float uBoatT, uBoatK, uBoatSea;
   /* for anything about to draw on its own (a saved clip): true, and said, when it cannot */
   A.refusedForGraphics = () => { if (!R?.contextLost) return false; lostNotice(); return true; };
   const recoverable = () => !!ev && !ev.watch && !ev.spectating && !ev.sim.cfg.school && !ev.sim.cfg.timeTrial;
+  /* there is room for one suspended event: the label of another one that
+     keeping this event would replace, or null */
+  A.suspendReplaces = function () {
+    const other = ev ? P1.storage.loadSuspend(A.slot ?? 0) : null;
+    return other && other.runId !== ev.sim.cfg.id ? other.label || 'another event' : null;
+  };
   /* what a reload can bring back, or null: {lap (or null for the start), replaces} */
   A.recoveryPlan = function () {
     if (!recoverable() || (ev.flow && ev.flow.state !== 'waiting')) return null;
     const me = ev.sim.entries[ev.sim.player];
     if (!me || (me.status !== 'running' && me.status !== 'grid')) return null;
     const at = ev.checkpoints[ev.checkpoints.length - 1] || null;
-    const other = P1.storage.loadSuspend(A.slot ?? 0);
-    return { lap: at ? at.lap : null, replaces: other && other.runId !== ev.sim.cfg.id ? other.label || 'another event' : null };
+    return { lap: at ? at.lap : null, replaces: A.suspendReplaces() };
   };
   A.recoverGraphics = function () {
     if (!A.recoveryPlan()) return { ok: false, reason: 'There is no checkpoint to keep for this session.' };
